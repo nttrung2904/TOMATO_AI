@@ -1210,6 +1210,145 @@
     transform: translateY(0);
   }
 
+  /* Compact login prompt popup */
+  .daily-checkin-mini-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.28);
+    backdrop-filter: blur(4px);
+    z-index: 2100;
+    display: none;
+    align-items: flex-start;
+    justify-content: flex-end;
+    padding: 24px;
+  }
+
+  .daily-checkin-mini-overlay.active {
+    display: flex;
+  }
+
+  .daily-checkin-mini-card {
+    width: min(360px, calc(100vw - 32px));
+    background: white;
+    border-radius: 18px;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.25);
+    overflow: hidden;
+    position: relative;
+    animation: slideUp 0.35s ease-out;
+  }
+
+  [data-theme="dark"] .daily-checkin-mini-card {
+    background: var(--bg-secondary);
+  }
+
+  .daily-checkin-mini-header {
+    position: relative;
+    padding: 18px 18px 14px;
+    background: linear-gradient(135deg, #ff6347 0%, #ff8566 100%);
+    color: white;
+  }
+
+  .daily-checkin-mini-title {
+    margin: 0 28px 6px 0;
+    font-size: 1.1em;
+    font-weight: 700;
+  }
+
+  .daily-checkin-mini-subtitle {
+    margin: 0;
+    font-size: 0.94em;
+    line-height: 1.45;
+    opacity: 0.95;
+  }
+
+  .daily-checkin-mini-close {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 30px;
+    height: 30px;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.18);
+    color: white;
+    cursor: pointer;
+    font-size: 1.2em;
+    line-height: 1;
+  }
+
+  .daily-checkin-mini-body {
+    padding: 16px 18px 18px;
+  }
+
+  .daily-checkin-mini-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .daily-checkin-mini-stat {
+    background: #f8f9fa;
+    border-radius: 12px;
+    padding: 12px;
+  }
+
+  [data-theme="dark"] .daily-checkin-mini-stat {
+    background: var(--bg-tertiary);
+  }
+
+  .daily-checkin-mini-stat-label {
+    display: block;
+    font-size: 0.82em;
+    color: #666;
+    margin-bottom: 4px;
+  }
+
+  [data-theme="dark"] .daily-checkin-mini-stat-label {
+    color: #aaa;
+  }
+
+  .daily-checkin-mini-stat-value {
+    display: block;
+    font-weight: 700;
+    font-size: 1.05em;
+    color: #333;
+  }
+
+  [data-theme="dark"] .daily-checkin-mini-stat-value {
+    color: #fff;
+  }
+
+  .daily-checkin-mini-action {
+    width: 100%;
+    border: none;
+    border-radius: 12px;
+    padding: 12px 16px;
+    font-size: 1em;
+    font-weight: 700;
+    color: white;
+    cursor: pointer;
+    background: linear-gradient(135deg, #ff6347 0%, #ff8566 100%);
+    box-shadow: 0 4px 12px rgba(255, 99, 71, 0.28);
+  }
+
+  .daily-checkin-mini-action:disabled {
+    opacity: 0.7;
+    cursor: not-allowed;
+  }
+
+  @media (max-width: 640px) {
+    .daily-checkin-mini-overlay {
+      justify-content: center;
+      align-items: flex-start;
+      padding: 12px;
+    }
+
+    .daily-checkin-mini-card {
+      width: 100%;
+    }
+  }
+
   @keyframes fadeIn {
     from {
       opacity: 0;
@@ -3878,6 +4017,8 @@ async function handleDailyCheckin() {
   // Get button from either header or section
   let btn = document.getElementById('checkin-btn');
   let isSectionBtn = false;
+  const promptBtn = document.getElementById('daily-checkin-start-btn');
+  const miniPromptBtn = document.getElementById('daily-checkin-mini-action-btn');
   
   if (!btn || !btn.offsetParent) {
     // Header button not visible, try section button
@@ -3892,6 +4033,12 @@ async function handleDailyCheckin() {
   try {
     // Disable button during request
     btn.disabled = true;
+    if (promptBtn) {
+      promptBtn.disabled = true;
+    }
+    if (miniPromptBtn) {
+      miniPromptBtn.disabled = true;
+    }
     const textSpan = btn.querySelector('span:last-child');
     if (textSpan) textSpan.textContent = 'Đang xử lý...';
     
@@ -3903,6 +4050,7 @@ async function handleDailyCheckin() {
     const data = await response.json();
     
     if (data.ok) {
+      closeDailyCheckinPromptPopup();
       // Show popup
       showDailyCheckinPopup(data);
       
@@ -3910,6 +4058,12 @@ async function handleDailyCheckin() {
       setTimeout(() => {
         btn.style.display = 'none';
         btn.disabled = false;
+        if (promptBtn) {
+          promptBtn.disabled = false;
+        }
+        if (miniPromptBtn) {
+          miniPromptBtn.disabled = false;
+        }
         if (textSpan) textSpan.textContent = originalText;
         
         // Also hide header button if visible
@@ -3928,6 +4082,12 @@ async function handleDailyCheckin() {
       // Show error
       alert('❌ ' + (data.error || 'Không thể điểm danh'));
       btn.disabled = false;
+      if (promptBtn) {
+        promptBtn.disabled = false;
+      }
+      if (miniPromptBtn) {
+        miniPromptBtn.disabled = false;
+      }
       if (textSpan) textSpan.textContent = originalText;
       
       if (window.showToast) {
@@ -3938,6 +4098,12 @@ async function handleDailyCheckin() {
     console.error('Error in daily checkin:', error);
     alert('❌ Lỗi kết nối. Vui lòng thử lại');
     btn.disabled = false;
+    if (promptBtn) {
+      promptBtn.disabled = false;
+    }
+    if (miniPromptBtn) {
+      miniPromptBtn.disabled = false;
+    }
     const textSpan = btn.querySelector('span:last-child');
     if (textSpan) textSpan.textContent = originalText;
   }
@@ -4007,19 +4173,58 @@ if (dailyCheckinPopup) {
     );
   }
 
-  setTimeout(() => {
-    showDailyCheckinPopup(dailyCheckinPopup);
-  }, 300);
+  window.addEventListener('load', () => {
+    if (dailyCheckinPopup.prompt) {
+      showDailyCheckinPromptPopup(dailyCheckinPopup);
+      return;
+    }
+
+    setTimeout(() => {
+      showDailyCheckinPopup(dailyCheckinPopup);
+    }, 300);
+  });
 }
 </script>
 
+{% set checkin_prompt_mode = daily_checkin_popup and daily_checkin_popup.get('prompt') %}
+{% if checkin_prompt_mode %}
+<!-- Compact Daily Checkin Prompt -->
+<div class="daily-checkin-mini-overlay" id="daily-checkin-prompt-popup">
+  <div class="daily-checkin-mini-card">
+    <div class="daily-checkin-mini-header">
+      <button class="daily-checkin-mini-close" onclick="closeDailyCheckinPromptPopup()">×</button>
+      <div class="daily-checkin-mini-title">Điểm danh hằng ngày</div>
+      <p class="daily-checkin-mini-subtitle">Bạn vừa đăng nhập thành công. Điểm danh ngay để nhận xu hôm nay.</p>
+    </div>
+    <div class="daily-checkin-mini-body">
+      <div class="daily-checkin-mini-stats">
+        <div class="daily-checkin-mini-stat">
+          <span class="daily-checkin-mini-stat-label">Điểm thưởng</span>
+          <span class="daily-checkin-mini-stat-value">+{{ daily_checkin_popup.points_earned or 20 }} xu</span>
+        </div>
+        <div class="daily-checkin-mini-stat">
+          <span class="daily-checkin-mini-stat-label">Chuỗi hiện tại</span>
+          <span class="daily-checkin-mini-stat-value">{{ daily_checkin_popup.streak_days or 0 }} ngày</span>
+        </div>
+      </div>
+      <button class="daily-checkin-mini-action" id="daily-checkin-mini-action-btn" onclick="handleDailyCheckin()">Điểm Danh Ngay</button>
+    </div>
+  </div>
+</div>
+{% endif %}
 <!-- Daily Checkin Popup Modal -->
 <div class="daily-checkin-overlay" id="daily-checkin-popup">
   <div class="daily-checkin-modal">
     <div class="daily-checkin-header">
       <button class="daily-checkin-close" onclick="closeDailyCheckinPopup()">×</button>
       <h2>Điểm Danh Hôm Nay</h2>
-      <p class="subtitle">Bạn đã hoàn thành điểm danh hằng ngày! 🎉</p>
+      <p class="subtitle" id="daily-checkin-popup-subtitle">
+        {% if checkin_prompt_mode %}
+        Bạn có thể điểm danh ngay hôm nay! Nhấn nút bên dưới để nhận xu.
+        {% else %}
+        Bạn đã hoàn thành điểm danh hằng ngày! 🎉
+        {% endif %}
+      </p>
     </div>
     
     <div class="daily-checkin-body">
@@ -4067,6 +4272,11 @@ if (dailyCheckinPopup) {
     </div>
 
     <div class="daily-checkin-footer">
+      {% if checkin_prompt_mode %}
+      <button class="daily-checkin-btn" id="daily-checkin-start-btn" onclick="handleDailyCheckin()" style="margin-right: 10px;">
+        ✓ Điểm Danh Ngay
+      </button>
+      {% endif %}
       <button class="daily-checkin-btn" onclick="closeDailyCheckinPopup()">✓ Đóng</button>
     </div>
   </div>
@@ -4075,7 +4285,19 @@ if (dailyCheckinPopup) {
 <script>
 function showDailyCheckinPopup(data) {
   console.log('🎉 Showing daily checkin popup:', data);
+  const subtitle = document.getElementById('daily-checkin-popup-subtitle');
+  const promptBtn = document.getElementById('daily-checkin-start-btn');
   
+  if (subtitle) {
+    subtitle.textContent = data.prompt
+      ? 'Bạn có thể điểm danh ngay hôm nay! Nhấn nút bên dưới để nhận xu.'
+      : 'Bạn đã hoàn thành điểm danh hằng ngày! 🎉';
+  }
+
+  if (promptBtn) {
+    promptBtn.style.display = data.prompt ? 'inline-flex' : 'none';
+  }
+
   // Populate data
   document.getElementById('popup-points-earned').textContent = '+' + (data.points_earned || 20);
   document.getElementById('popup-streak-days').textContent = (data.streak_days || 0);
@@ -4108,9 +4330,30 @@ function closeDailyCheckinPopup() {
   popup.classList.remove('active');
 }
 
+function showDailyCheckinPromptPopup(data) {
+  const popup = document.getElementById('daily-checkin-prompt-popup');
+  if (!popup) return;
+
+  const actionBtn = document.getElementById('daily-checkin-mini-action-btn');
+  if (actionBtn) {
+    actionBtn.textContent = data.can_checkin_today === false ? 'Đã điểm danh hôm nay' : 'Điểm Danh Ngay';
+    actionBtn.disabled = data.can_checkin_today === false;
+  }
+
+  popup.classList.add('active');
+}
+
+function closeDailyCheckinPromptPopup() {
+  const popup = document.getElementById('daily-checkin-prompt-popup');
+  if (popup) {
+    popup.classList.remove('active');
+  }
+}
+
 // Close on Escape key
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
+    closeDailyCheckinPromptPopup();
     const popup = document.getElementById('daily-checkin-popup');
     if (popup && popup.classList.contains('active')) {
       closeDailyCheckinPopup();

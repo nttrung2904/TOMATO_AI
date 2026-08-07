@@ -24,6 +24,8 @@
       justify-content: space-between;
       padding: 10px 20px;
       gap: 30px;
+      margin-left: 0;
+      padding-left: 20px;
     }
     
     [data-theme="dark"] .site-header-wrapper {
@@ -55,6 +57,302 @@
     [data-theme="dark"] .site-brand h1 {
       color: var(--tomato-400);
     }
+
+    .header-datetime {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(220, 53, 69, 0.08), rgba(40, 167, 69, 0.08));
+      border: 1px solid rgba(220, 53, 69, 0.15);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+      transition: all 0.2s ease;
+    }
+
+    .header-datetime:hover {
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      border-color: rgba(220, 53, 69, 0.25);
+    }
+
+    [data-theme="dark"] .header-datetime {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.12);
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18);
+    }
+
+    .header-date {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: #4a5568;
+      line-height: 1.3;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    [data-theme="dark"] .header-date {
+      color: #d8e2dc;
+    }
+
+    .header-clock {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--tomato-700);
+      line-height: 1.3;
+      font-family: 'Courier New', monospace;
+    }
+
+    [data-theme="dark"] .header-clock {
+      color: var(--tomato-400);
+    }
+
+    .header-weather-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(40, 167, 69, 0.1), rgba(255, 193, 7, 0.12));
+      border: 1px solid rgba(40, 167, 69, 0.16);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+      transition: all 0.2s ease;
+    }
+
+    .header-weather-card:hover {
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      border-color: rgba(40, 167, 69, 0.26);
+    }
+
+    [data-theme="dark"] .header-weather-card {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.12);
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18);
+    }
+
+    .weather-icon {
+      font-size: 1.8rem;
+      line-height: 1;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .weather-details {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .weather-city {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #2d3748;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    [data-theme="dark"] .weather-city {
+      color: #f7fafc;
+    }
+
+    .weather-main {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--tomato-700);
+      white-space: nowrap;
+      line-height: 1.2;
+    }
+
+    [data-theme="dark"] .weather-main {
+      color: var(--tomato-400);
+    }
+
+    .weather-meta {
+      font-size: 0.7rem;
+      color: #5a6f6a;
+      font-weight: 500;
+      letter-spacing: 0.2px;
+    }
+
+    [data-theme="dark"] .weather-meta {
+      color: #d8e2dc;
+    }
+
+    .weather-risk {
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: #c05621;
+      white-space: nowrap;
+      letter-spacing: 0.2px;
+    }
+
+    [data-theme="dark"] .weather-risk {
+      color: #fbd38d;
+    }
+
+    .weather-carousel {
+      position: relative;
+      display: flex;
+      align-items: stretch;
+      gap: 8px;
+      overflow-x: auto;
+      scroll-behavior: smooth;
+      padding: 0;
+      margin: 0;
+      list-style: none;
+    }
+
+    .weather-carousel::-webkit-scrollbar {
+      height: 4px;
+    }
+
+    .weather-carousel::-webkit-scrollbar-track {
+      background: rgba(0, 0, 0, 0.05);
+      border-radius: 2px;
+    }
+
+    .weather-carousel::-webkit-scrollbar-thumb {
+      background: rgba(220, 53, 69, 0.3);
+      border-radius: 2px;
+    }
+
+    .weather-carousel::-webkit-scrollbar-thumb:hover {
+      background: rgba(220, 53, 69, 0.5);
+    }
+
+    [data-theme="dark"] .weather-carousel::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    [data-theme="dark"] .weather-carousel::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    [data-theme="dark"] .weather-carousel::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.3);
+    }
+
+    .weather-carousel-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(40, 167, 69, 0.08), rgba(255, 193, 7, 0.1));
+      border: 1px solid rgba(40, 167, 69, 0.12);
+      flex: 0 0 auto;
+      min-width: 220px;
+      transition: all 0.2s ease;
+      cursor: pointer;
+    }
+
+    .weather-carousel-item:hover {
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+      border-color: rgba(40, 167, 69, 0.2);
+      transform: translateY(-2px);
+    }
+
+    [data-theme="dark"] .weather-carousel-item {
+      background: rgba(255, 255, 255, 0.06);
+      border-color: rgba(255, 255, 255, 0.1);
+    }
+
+    .weather-carousel-icon {
+      font-size: 1.6rem;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .weather-carousel-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .weather-carousel-city {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #2d3748;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    [data-theme="dark"] .weather-carousel-city {
+      color: #f0f0f0;
+    }
+
+    .weather-carousel-temp {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--tomato-700);
+    }
+
+    [data-theme="dark"] .weather-carousel-temp {
+      color: var(--tomato-400);
+    }
+
+    .weather-carousel-desc {
+      font-size: 0.65rem;
+      color: #5a6f6a;
+      font-weight: 500;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    [data-theme="dark"] .weather-carousel-desc {
+      color: #b0c4ba;
+    }
+
+    .weather-selector-btn {
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(220, 53, 69, 0.2);
+      background: white;
+      color: var(--tomato-700);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .weather-selector-btn:hover {
+      background: rgba(220, 53, 69, 0.1);
+      border-color: rgba(220, 53, 69, 0.4);
+    }
+
+    [data-theme="dark"] .weather-selector-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.2);
+      color: var(--tomato-400);
+    }
+
+    [data-theme="dark"] .weather-selector-btn:hover {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 255, 255, 0.3);
+    }
+
+    .weather-loading,
+    .weather-error {
+      font-size: 0.8rem;
+      color: #4a5568;
+    }
+
+    [data-theme="dark"] .weather-loading,
+    [data-theme="dark"] .weather-error {
+      color: #d8e2dc;
+    }
     
     .site-navigation {
       display: flex;
@@ -63,6 +361,19 @@
       flex-wrap: wrap;
       gap: 3px;
       flex: 1;
+    }
+
+    .left-info-panel {
+      position: fixed;
+      left: 20px;
+      top: 280px;
+      z-index: 996;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+      max-width: min(260px, calc(100vw - 40px));
+      pointer-events: auto;
     }
     
     .site-navigation .nav-link {
@@ -742,6 +1053,12 @@
       .site-brand h1 {
         font-size: 1em;
       }
+
+      .left-info-panel {
+        left: 10px;
+        top: 270px;
+        max-width: calc(100vw - 20px);
+      }
       
       .site-navigation .nav-link {
         padding: 8px 12px;
@@ -774,6 +1091,21 @@
         height: 30px;
       }
       
+      .left-info-panel {
+        position: static;
+        width: 100%;
+        max-width: none;
+        margin: 0 0 16px 0;
+        flex-direction: row;
+        gap: 12px;
+      }
+
+      .header-datetime,
+      .header-weather-card {
+        width: 100%;
+        flex: 1;
+      }
+
       .site-navigation {
         justify-content: center;
         width: 100%;
@@ -1883,6 +2215,32 @@
   
   <!-- Toast Notification Container -->
   <div id="toast-container" class="toast-container"></div>
+
+  <div class="left-info-panel" id="left-info-panel">
+    <div class="header-datetime" aria-live="polite">
+      <span id="header-date" class="header-date">Đang tải...</span>
+      <span id="header-clock" class="header-clock">--:--:--</span>
+    </div>
+
+    <div id="weather-carousel-container" style="position: relative;">
+      <ul id="header-weather-carousel" class="weather-carousel" aria-live="polite">
+        <li class="weather-carousel-item">
+          <div class="weather-carousel-icon">🌤️</div>
+          <div class="weather-carousel-info">
+            <div class="weather-carousel-city">Đang tải...</div>
+            <div class="weather-carousel-temp">--</div>
+            <div class="weather-carousel-desc">Độ ẩm --</div>
+          </div>
+        </li>
+      </ul>
+      <button class="weather-selector-btn" id="weather-selector-btn" onclick="showWeatherSelector()" title="Chọn khu vực xem thời tiết">
+        <svg style="width:14px;height:14px;" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M19,13H5V11H19M19,6H5V4H19M19,20H5V18H19Z" />
+        </svg>
+        <span>Khu vực</span>
+      </button>
+    </div>
+  </div>
   
   <!-- Single Line Header with Brand and Navigation -->
   <div class="site-header-wrapper">
@@ -1890,7 +2248,7 @@
       <img src="{{ url_for('static', filename='images/tomato.svg') }}" alt="logo">
       <h1>🍅 DỰ ĐOÁN BỆNH TRÊN LÁ CÀ CHUA</h1>
     </div>
-    
+
     <nav class="site-navigation">
       <!-- 4 Main Navigation Items -->
       <a href="{{ url_for('index') }}" class="nav-link">
@@ -2307,6 +2665,206 @@
       }
     });
     
+    function updateHeaderDateTime() {
+      const dateEl = document.getElementById('header-date');
+      const clockEl = document.getElementById('header-clock');
+      if (!dateEl || !clockEl) return;
+
+      const now = new Date();
+      const dateFormatter = new Intl.DateTimeFormat('vi-VN', {
+        weekday: 'short',
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric'
+      });
+      const timeFormatter = new Intl.DateTimeFormat('vi-VN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false
+      });
+
+      dateEl.textContent = dateFormatter.format(now);
+      clockEl.textContent = timeFormatter.format(now);
+    }
+
+    updateHeaderDateTime();
+    setInterval(updateHeaderDateTime, 1000);
+
+    // City name mapping: Vietnamese display name → OpenWeatherMap API name
+    const CITY_MAPPING = {
+      'Hà Nội': 'Hanoi',
+      'Hồ Chí Minh': 'Ho Chi Minh City',
+      'Đà Nẵng': 'Da Nang',
+      'Hải Phòng': 'Hai Phong',
+      'Cần Thơ': 'Can Tho',
+      'Hà Tĩnh': 'Ha Tinh',
+      'Nghệ An': 'Nghe An',
+      'Thanh Hóa': 'Thanh Hoa',
+      'Nam Định': 'Nam Dinh',
+      'Hưng Yên': 'Hung Yen',
+      'Vĩnh Phúc': 'Vinh Phuc',
+      'Bắc Giang': 'Bac Giang',
+      'Lâm Đồng': 'Lam Dong',
+      'Khánh Hòa': 'Khanh Hoa'
+    };
+
+    const DEFAULT_CITIES = 'Hà Nội,Hồ Chí Minh,Đà Nẵng,Hải Phòng';
+    const ICON_MAP = {
+      '01d': '☀️', '01n': '🌙',
+      '02d': '⛅', '02n': '☁️',
+      '03d': '☁️', '03n': '☁️',
+      '04d': '☁️', '04n': '☁️',
+      '09d': '🌧️', '09n': '🌧️',
+      '10d': '🌦️', '10n': '🌧️',
+      '11d': '⛈️', '11n': '⛈️',
+      '13d': '❄️', '13n': '❄️',
+      '50d': '🌫️', '50n': '🌫️'
+    };
+
+    async function loadMultipleWeatherWidget() {
+      const carousel = document.getElementById('header-weather-carousel');
+      if (!carousel) return;
+
+      const savedCities = localStorage.getItem('weather-cities') || DEFAULT_CITIES;
+      const cityList = savedCities.split(',').map(c => c.trim());
+      carousel.innerHTML = '<li class="weather-carousel-item"><div style="padding:10px; text-align:center; color:#666;">⏳ Đang tải...</div></li>';
+
+      try {
+        // Convert Vietnamese city names to API names
+        const apiCities = cityList.map(city => CITY_MAPPING[city] || city).join(',');
+        const response = await fetch(`/api/weather/multiple?cities=${encodeURIComponent(apiCities)}`);
+        const data = await response.json();
+
+        if (!response.ok || !data.success || !data.weather_list) {
+          throw new Error(data.error || 'Không thể lấy dữ liệu thời tiết');
+        }
+
+        carousel.innerHTML = '';
+        
+        // Map returned data back to Vietnamese names
+        data.weather_list.forEach((w, idx) => {
+          if (w.success === false) return;
+          
+          const vietnamCityName = cityList[idx] || w.city;
+          const icon = ICON_MAP[w.icon] || '🌤️';
+          const temp = Math.round(w.temperature);
+          const desc = w.description || 'thời tiết';
+          const humidity = Math.round(w.humidity) || '--';
+          const wind = Math.round(w.wind_speed * 10) / 10 || '--';
+          
+          const item = document.createElement('li');
+          item.className = 'weather-carousel-item';
+          item.innerHTML = `
+            <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
+              <div style="display:flex; justify-content:space-between; align-items:start;">
+                <div>
+                  <div class="weather-carousel-city">${vietnamCityName}</div>
+                  <div style="font-size:0.75rem; color:#666; margin-top:2px;">${desc}</div>
+                </div>
+                <div class="weather-carousel-icon">${icon}</div>
+              </div>
+              <div style="display:flex; justify-content:space-between; gap:8px; font-size:0.85rem;">
+                <div><strong>${temp}°C</strong></div>
+                <div style="color:#666;">💧 ${humidity}%</div>
+                <div style="color:#666;">💨 ${wind}m/s</div>
+              </div>
+            </div>
+          `;
+          carousel.appendChild(item);
+        });
+        
+        if (carousel.children.length === 0) {
+          carousel.innerHTML = '<li class="weather-carousel-item"><div style="padding:10px; text-align:center; color:#999;">Không có dữ liệu thời tiết</div></li>';
+        }
+      } catch (error) {
+        console.error('Weather error:', error);
+        carousel.innerHTML = '<li class="weather-carousel-item"><div style="padding:10px; text-align:center; color:#d32f2f;">❌ Lỗi tải thời tiết</div></li>';
+      }
+    }
+
+    function showWeatherSelector() {
+      const cities = Object.keys(CITY_MAPPING);
+      
+      const currentCities = (localStorage.getItem('weather-cities') || DEFAULT_CITIES)
+        .split(',')
+        .map(c => c.trim());
+      
+      let html = '<div style="padding:16px; max-height:450px; overflow-y:auto;">';
+      html += '<h3 style="margin:0 0 4px 0; font-size:0.95rem; font-weight:600; color:var(--tomato-700);">🌍 Chọn khu vực</h3>';
+      html += '<p style="margin:0 0 12px 0; font-size:0.8rem; color:#666;">Chọn các tỉnh thành để theo dõi thời tiết</p>';
+      html += '<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; max-height:300px; overflow-y:auto;">';
+      
+      cities.forEach(city => {
+        const isSelected = currentCities.includes(city);
+        html += `
+          <label style="display:flex; align-items:center; gap:8px; padding:10px; border-radius:8px; cursor:pointer; background:${isSelected ? 'rgba(40, 167, 69, 0.1)' : '#f9f9f9'}; border:1px solid ${isSelected ? 'rgba(40, 167, 69, 0.3)' : '#eee'}; transition:all 0.2s;">
+            <input type="checkbox" value="${city}" ${isSelected ? 'checked' : ''} class="weather-city-checkbox" style="cursor:pointer; width:16px; height:16px;">
+            <span style="font-size:0.85rem; font-weight:${isSelected ? '600' : '500'};">${city}</span>
+          </label>
+        `;
+      });
+      
+      html += '</div>';
+      html += '<div style="margin-top:12px; display:flex; gap:8px;">';
+      html += '<button id="weather-save-btn" class="btn" style="flex:1; padding:10px; border-radius:8px; border:1px solid var(--tomato-500); background:var(--tomato-500); color:white; font-weight:600; cursor:pointer; transition:all 0.2s;">✅ Lưu</button>';
+      html += '<button id="weather-cancel-btn" class="btn" style="flex:1; padding:10px; border-radius:8px; border:1px solid #ddd; background:white; color:#333; font-weight:600; cursor:pointer; transition:all 0.2s;">Hủy</button>';
+      html += '</div>';
+      html += '</div>';
+      
+      const modal = document.createElement('div');
+      modal.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,0.3); display:flex; align-items:center; justify-content:center; z-index:9999;';
+      modal.innerHTML = `<div style="background:white; border-radius:12px; width:90%; max-width:400px; box-shadow:0 8px 24px rgba(0,0,0,0.15);">${html}</div>`;
+      
+      // Backdrop click closes modal
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) modal.remove();
+      });
+      
+      document.body.appendChild(modal);
+      
+      // Get button references from the modal that's now in the DOM
+      const saveBtn = modal.querySelector('#weather-save-btn');
+      const cancelBtn = modal.querySelector('#weather-cancel-btn');
+      
+      // Cancel button handler
+      if (cancelBtn) {
+        cancelBtn.addEventListener('click', () => {
+          modal.remove();
+        });
+      }
+      
+      // Save button handler
+      if (saveBtn) {
+        saveBtn.addEventListener('click', () => {
+          const selected = Array.from(modal.querySelectorAll('.weather-city-checkbox:checked'))
+            .map(cb => cb.value)
+            .join(',');
+          
+          if (selected) {
+            localStorage.setItem('weather-cities', selected);
+            loadMultipleWeatherWidget();
+            modal.remove();
+            setTimeout(() => {
+              if (window.ToastManager && window.ToastManager.show) {
+                window.ToastManager.show('Đã lưu các khu vực yêu thích', 'success');
+              }
+            }, 100);
+          } else {
+            setTimeout(() => {
+              if (window.ToastManager && window.ToastManager.show) {
+                window.ToastManager.show('Hãy chọn ít nhất 1 khu vực', 'warning');
+              }
+            }, 100);
+          }
+        });
+      }
+
+    }
+
+    loadMultipleWeatherWidget();
+    setInterval(loadMultipleWeatherWidget, 600000); // Refresh every 10 minutes
+
     // Dark Mode Toggle System
     (function() {
       const themeToggle = document.getElementById('theme-toggle');
@@ -2340,7 +2898,11 @@
         setTheme(newTheme);
         
         // Show toast notification
-        showToast('success', `${newTheme === 'dark' ? '🌙 Dark' : '☀️ Light'} mode activated`);
+        setTimeout(() => {
+          if (window.ToastManager && window.ToastManager.show) {
+            window.ToastManager.show(`${newTheme === 'dark' ? '🌙 Dark' : '☀️ Light'} mode activated`, newTheme === 'dark' ? 'success' : 'info');
+          }
+        }, 100);
       });
     })();
     

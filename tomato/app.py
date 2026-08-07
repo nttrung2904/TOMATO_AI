@@ -4848,6 +4848,7 @@ def login():
             session['user_name'] = user['full_name']
             session['user_points'] = user.get('points', 0)
             session['is_admin'] = False
+            session['daily_checkin_prompt'] = True
 
             flash('Đăng nhập thành công!', 'success')
             
@@ -4932,6 +4933,16 @@ def profile():
         app.logger.exception('Error loading return requests')
     
     daily_checkin_popup = session.pop('daily_checkin_popup', None)
+    if not daily_checkin_popup and session.pop('daily_checkin_prompt', False):
+        checkin_stats = (stats or {}).get('checkin', {})
+        if checkin_stats.get('can_checkin_today'):
+            daily_checkin_popup = {
+                'prompt': True,
+                'points_earned': DAILY_CHECKIN_POINTS,
+                'streak_days': checkin_stats.get('streak_days', 0),
+                'total_checkin_days': checkin_stats.get('total_checkin_days', 0),
+                'can_checkin_today': True,
+            }
     return render_template(
         'profile.html',
         user=user,
@@ -6849,6 +6860,44 @@ def api_weather_forecast():
     
     except Exception as e:
         app.logger.error(f'Forecast API error: {e}')
+        return {'success': False, 'error': str(e)}, 500
+
+
+@app.route('/api/weather/multiple', methods=['GET'])
+def api_weather_multiple():
+    """Get weather for multiple cities"""
+    try:
+        cities_param = request.args.get('cities', 'Hanoi,Ho Chi Minh,Da Nang,Hai Phong')
+        cities = [c.strip() for c in cities_param.split(',') if c.strip()]
+        
+        if not cities:
+            return {'success': False, 'error': 'No cities provided'}, 400
+        
+        weather_list = []
+        for city in cities:
+            cache_key = f"weather:city:{city}"
+            cached = get_cached_weather(cache_key)
+            
+            if cached:
+                weather_list.append({'city': city, **cached, 'cached': True})
+            else:
+                weather_data = fetch_weather_from_api(city=city)
+                if weather_data:
+                    risk = assess_disease_risk_from_weather(weather_data)
+                    weather_data['disease_risk'] = risk
+                    cache_weather(cache_key, weather_data)
+                    weather_list.append({'city': city, **weather_data, 'cached': False})
+                else:
+                    weather_list.append({
+                        'city': city,
+                        'success': False,
+                        'error': 'Failed to fetch weather for this city'
+                    })
+        
+        return {'success': True, 'weather_list': weather_list, 'count': len(weather_list)}
+    
+    except Exception as e:
+        app.logger.error(f'Multiple weather API error: {e}')
         return {'success': False, 'error': str(e)}, 500
 
 
@@ -14886,23 +14935,21 @@ if __name__ == "__main__":
                     ssl_context = None
         
         # Auto-open browser after server starts (can be disabled via env var)
-        # Only open on the reloader process (not on the parent process)
         auto_open = os.environ.get('AUTO_OPEN_BROWSER', 'true').lower() == 'true'
-        is_reloader = os.environ.get('WERKZEUG_RUN_MAIN') == 'true'
-        
-        if auto_open and is_reloader:
+
+        if auto_open:
             import webbrowser
             from threading import Timer
-            
+
             def open_browser():
                 """Open browser after a short delay to ensure server is ready"""
                 url = f"{protocol}://localhost:5000"
                 app.logger.info(f"Opening browser at {url}")
                 try:
-                    webbrowser.open(url)
+                    webbrowser.open_new_tab(url)
                 except Exception as e:
                     app.logger.warning(f"Could not open browser automatically: {e}")
-            
+
             # Open browser after 1.5 seconds (give server time to start)
             Timer(1.5, open_browser).start()
             app.logger.info("Browser will open automatically in 1.5 seconds...")
