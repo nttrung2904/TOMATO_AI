@@ -96,6 +96,42 @@
     background: #f3f7f6;
     border: 1px solid #e4ece8;
   }
+
+  .catalog-toolbar {
+    display: grid;
+    grid-template-columns: minmax(220px, 1.5fr) repeat(3, minmax(150px, 1fr));
+    gap: 10px;
+    margin: -10px 0 24px;
+  }
+
+  .catalog-control {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 13px;
+    border: 1px solid var(--shop-border);
+    border-radius: 10px;
+    background: white;
+    color: var(--shop-ink);
+    font: inherit;
+    box-sizing: border-box;
+  }
+
+  .catalog-control:focus {
+    outline: 2px solid rgba(222, 95, 58, 0.22);
+    border-color: var(--shop-accent);
+  }
+
+  @media (max-width: 900px) {
+    .catalog-toolbar {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 520px) {
+    .catalog-toolbar {
+      grid-template-columns: 1fr;
+    }
+  }
   
   .filter-btn {
     padding: 10px 18px;
@@ -346,6 +382,35 @@
   .product-card:hover {
     transform: translateY(-4px);
     box-shadow: 0 14px 28px rgba(17, 46, 37, 0.14);
+  }
+
+  .product-social-proof {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 24px;
+    margin: 12px 0 14px;
+    color: var(--shop-muted);
+    font-size: 0.8rem;
+  }
+
+  .product-rating-summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .product-rating-summary strong {
+    color: #e79a19;
+    font-size: 0.92rem;
+  }
+
+  .product-sold {
+    white-space: nowrap;
+    border-left: 1px solid var(--shop-border);
+    padding-left: 10px;
   }
   
   .wishlist-heart-btn {
@@ -841,6 +906,28 @@
     <button class="filter-btn" data-category="fertilizer">Phân bón</button>
     <button class="filter-btn" data-category="equipment">Dụng cụ</button>
   </div>
+
+  <div class="catalog-toolbar" aria-label="Bộ lọc sản phẩm">
+    <input class="catalog-control" id="product-search" type="search" placeholder="🔎 Tìm tên sản phẩm..." aria-label="Tìm sản phẩm">
+    <select class="catalog-control" id="price-filter" aria-label="Lọc theo giá">
+      <option value="all">Mọi mức giá</option>
+      <option value="under-100">Dưới 100.000đ</option>
+      <option value="100-200">100.000đ - 200.000đ</option>
+      <option value="over-200">Trên 200.000đ</option>
+    </select>
+    <select class="catalog-control" id="rating-filter" aria-label="Lọc theo đánh giá">
+      <option value="0">Mọi đánh giá</option>
+      <option value="4">Từ 4 sao</option>
+      <option value="4.5">Từ 4.5 sao</option>
+    </select>
+    <select class="catalog-control" id="sort-products" aria-label="Sắp xếp sản phẩm">
+      <option value="default">Sắp xếp mặc định</option>
+      <option value="sold">Mua nhiều nhất</option>
+      <option value="rating">Đánh giá cao nhất</option>
+      <option value="price-asc">Giá thấp đến cao</option>
+      <option value="price-desc">Giá cao đến thấp</option>
+    </select>
+  </div>
   
   <div class="products-grid" id="products-grid">
     <!-- Products will be rendered here -->
@@ -856,6 +943,7 @@
 let products = [];
 let cart = JSON.parse(localStorage.getItem('tomatoCart') || '[]');
 let userWishlists = [];
+let activeCategory = 'all';
 const BLIND_BOX_PRICE = 99000;
 let isOpeningBlindBox = false;
 let selectedGiftBox = null;
@@ -1144,16 +1232,44 @@ function getImageUrl(imagePath) {
   return '/static/' + imagePath;
 }
 
-function renderProducts(category = 'all') {
+function renderProducts(category = activeCategory) {
   const grid = document.getElementById('products-grid');
   if (!grid) return;
+
+  activeCategory = category;
+  const searchTerm = (document.getElementById('product-search')?.value || '').trim().toLowerCase();
+  const priceFilter = document.getElementById('price-filter')?.value || 'all';
+  const ratingFilter = Number(document.getElementById('rating-filter')?.value || 0);
+  const sortMode = document.getElementById('sort-products')?.value || 'default';
   
   console.log('renderProducts called with category:', category);
   console.log('Total products:', products.length);
   
-  const filteredProducts = category === 'all' 
-    ? products 
+  let filteredProducts = category === 'all'
+    ? [...products]
     : products.filter(p => p.category === category);
+
+  filteredProducts = filteredProducts.filter(product => {
+    const searchableText = `${product.name || ''} ${product.description || ''}`.toLowerCase();
+    const price = Number(product.price || 0);
+    const matchesSearch = !searchTerm || searchableText.includes(searchTerm);
+    const matchesPrice = priceFilter === 'all'
+      || (priceFilter === 'under-100' && price < 100000)
+      || (priceFilter === '100-200' && price >= 100000 && price <= 200000)
+      || (priceFilter === 'over-200' && price > 200000);
+    const matchesRating = Number(product.rating_avg || 0) >= ratingFilter;
+    return matchesSearch && matchesPrice && matchesRating;
+  });
+
+  if (sortMode === 'sold') {
+    filteredProducts.sort((a, b) => Number(b.sold || 0) - Number(a.sold || 0));
+  } else if (sortMode === 'rating') {
+    filteredProducts.sort((a, b) => Number(b.rating_avg || 0) - Number(a.rating_avg || 0));
+  } else if (sortMode === 'price-asc') {
+    filteredProducts.sort((a, b) => Number(a.price || 0) - Number(b.price || 0));
+  } else if (sortMode === 'price-desc') {
+    filteredProducts.sort((a, b) => Number(b.price || 0) - Number(a.price || 0));
+  }
   
   console.log('Filtered products:', filteredProducts.length);
   
@@ -1213,6 +1329,13 @@ function renderProducts(category = 'all') {
               onmouseover="this.style.color='var(--tomato-600)'"
               onmouseout="this.style.color=''">${product.name}</h3>
           <p class="product-description">${product.description}</p>
+          <div class="product-social-proof" aria-label="Đánh giá và số lượng đã bán">
+            <span class="product-rating-summary">
+              <strong>★ ${(Number(product.rating_avg || 0)).toFixed(1)}</strong>
+              <span>(${Number(product.rating_count || 0)} đánh giá)</span>
+            </span>
+            <span class="product-sold">Đã bán ${Number(product.sold || 0).toLocaleString('vi-VN')}</span>
+          </div>
           <div class="product-footer">
             <div>
               <div class="product-price">${formatPrice(product.price)}</div>
@@ -1391,6 +1514,11 @@ document.querySelectorAll('.filter-btn').forEach(btn => {
     this.classList.add('active');
     renderProducts(this.dataset.category);
   });
+});
+
+['product-search', 'price-filter', 'rating-filter', 'sort-products'].forEach(id => {
+  document.getElementById(id)?.addEventListener('input', () => renderProducts());
+  document.getElementById(id)?.addEventListener('change', () => renderProducts());
 });
 
 // ===== Lucky Spin Wheel =====

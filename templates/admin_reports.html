@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+
+{% block title %}Báo cáo bài viết | Admin{% endblock %}
+
+{% block content %}
+<style>
+  .admin-container { max-width: 1200px; margin: 2rem auto; padding: 0 1rem; }
+  .admin-title { color: #2d5016; margin-bottom: 0.5rem; }
+  .admin-note { color: #667085; margin-bottom: 1.5rem; }
+  .report-list { display: grid; gap: 1rem; }
+  .report-card { background: var(--bg-secondary, #fff); border-radius: 10px; padding: 1.2rem; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+  .report-card.resolved { opacity: .72; }
+  .report-header { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; border-bottom: 1px solid #eaecf0; padding-bottom: .75rem; }
+  .report-meta { color: #667085; font-size: .9rem; }
+  .report-status { font-weight: 700; color: #b42318; }
+  .report-status.resolved { color: #667085; }
+  .post-preview { margin: 1rem 0; padding: .9rem; background: #f8fafc; border-left: 4px solid #df5d27; white-space: pre-wrap; }
+  .report-reason { margin: .5rem 0; color: #344054; }
+  .report-actions { display: flex; gap: .6rem; flex-wrap: wrap; }
+  .report-actions button { border: 0; border-radius: 6px; padding: .55rem .75rem; color: #fff; cursor: pointer; font-weight: 600; }
+  .btn-delete { background: #b42318; }
+  .btn-disable { background: #9b4d16; }
+  .btn-dismiss { background: #667085; }
+  .empty-state { padding: 2rem; text-align: center; color: #667085; background: var(--bg-secondary, #fff); border-radius: 10px; }
+</style>
+
+<div class="admin-container">
+  <h1 class="admin-title">Báo cáo bài viết</h1>
+  <p class="admin-note">Báo cáo chỉ được ghi nhận để admin xem xét. Không có bài viết hoặc tài khoản nào bị xử lý tự động.</p>
+
+  {% if reports %}
+  <div class="report-list">
+    {% for report in reports %}
+    <article class="report-card {{ 'resolved' if report.status == 'resolved' else '' }}">
+      <div class="report-header">
+        <div>
+          <strong>{{ report.author_name }}</strong>
+          {% if report.author_email %}<span class="report-meta">({{ report.author_email }})</span>{% endif %}
+          <div class="report-meta">Người báo cáo: {{ report.reporter_name }} · {{ report.created_at[:16].replace('T', ' ') if report.created_at else 'Chưa rõ thời gian' }}</div>
+        </div>
+        <div class="report-status {{ 'resolved' if report.status == 'resolved' else '' }}">
+          {{ 'Đã xử lý' if report.status == 'resolved' else 'Chờ xem xét' }}
+        </div>
+      </div>
+
+      <div class="post-preview">{{ report.post_content }}</div>
+      <div class="report-reason"><strong>Lý do:</strong> {{ report.reason }}</div>
+      {% if report.details %}<div class="report-reason"><strong>Mô tả:</strong> {{ report.details }}</div>{% endif %}
+
+      {% if report.status != 'resolved' %}
+      <div class="report-actions">
+        {% if report.post_exists %}
+        <form method="post" action="{{ url_for('admin_report_action', report_id=report.id) }}" onsubmit="return confirm('Xóa bài viết này?');">
+          <input type="hidden" name="action" value="delete_post">
+          <button class="btn-delete" type="submit">Xóa bài viết</button>
+        </form>
+        {% endif %}
+        <form method="post" action="{{ url_for('admin_report_action', report_id=report.id) }}" onsubmit="return confirm('Vô hiệu hóa tài khoản tác giả?');">
+          <input type="hidden" name="action" value="disable_author">
+          <button class="btn-disable" type="submit">Vô hiệu hóa tác giả</button>
+        </form>
+        <form method="post" action="{{ url_for('admin_report_action', report_id=report.id) }}">
+          <input type="hidden" name="action" value="dismiss">
+          <button class="btn-dismiss" type="submit">Bỏ qua</button>
+        </form>
+      </div>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">Chưa có báo cáo bài viết nào.</div>
+  {% endif %}
+</div>
+{% endblock %}

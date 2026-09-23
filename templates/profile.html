@@ -2712,6 +2712,7 @@
                  style="flex: 1; text-align: center; padding: 10px; border-radius: 8px; text-decoration: none;">
                 🔍 Theo dõi đơn hàng
               </a>
+              <button onclick="reorderItems('{{ order.id }}')" class="btn btn-secondary" style="flex: 0.8; padding: 10px; border-radius: 8px;">🛒 Mua lại</button>
               {% if order.status in ['delivered', 'completed'] and (not rr or rr.status in ['rejected', 'cancelled', 'completed']) %}
               <button onclick="requestReturn('{{ order.id }}')"
                       class="btn btn-secondary"
@@ -3609,12 +3610,34 @@ function displayFilteredOrders(orders) {
              style="flex: 1; text-align: center; padding: 10px; border-radius: 8px; text-decoration: none;">
             🔍 Theo dõi đơn hàng
           </a>
+          <button onclick="reorderItems('${order.id}')" class="btn btn-secondary" style="flex: 0.8; padding: 10px; border-radius: 8px;">🛒 Mua lại</button>
           ${returnBtn}
           ${cancelBtn}
         </div>
       </div>
     `;
   }).join('');
+}
+
+async function reorderItems(orderId) {
+  try {
+    const response = await fetch(`/api/order/${orderId}/reorder`, {method: 'POST'});
+    const data = await response.json();
+    if (!data.ok) return alert(data.error || 'Không thể mua lại');
+    const cart = JSON.parse(localStorage.getItem('tomatoCart') || '[]');
+    data.items.forEach(item => {
+      const key = `${item.id}__${item.variant_id || 'default'}`;
+      const existing = cart.find(cartItem => (cartItem.cart_key || `${cartItem.id}__${cartItem.variant_id || 'default'}`) === key);
+      if (existing) existing.quantity = Math.min(existing.quantity + item.quantity, item.maxStock);
+      else cart.push({...item, cart_key: key});
+    });
+    localStorage.setItem('tomatoCart', JSON.stringify(cart));
+    const note = data.unavailable?.length ? ` Không có hàng: ${data.unavailable.join(', ')}` : '';
+    alert(`Đã thêm sản phẩm vào giỏ hàng.${note}`);
+    window.location.href = '{{ url_for("cart") }}';
+  } catch (error) {
+    alert('Không thể kết nối để mua lại');
+  }
 }
 
 // ==================== WALLET FUNCTIONS ====================

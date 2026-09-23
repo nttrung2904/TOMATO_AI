@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+
+{% block title %}Q&A sản phẩm | Admin{% endblock %}
+
+{% block content %}
+<div style="max-width:1100px;margin:2rem auto;padding:0 1rem;">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;margin-bottom:1.5rem;">
+    <div>
+      <h1 style="margin:0;">❓ Q&A sản phẩm</h1>
+      <p style="color:#667;">Xem và trả lời câu hỏi của khách hàng.</p>
+    </div>
+    <a href="{{ url_for('admin_products') }}" style="padding:10px 14px;background:#64748b;color:white;border-radius:8px;text-decoration:none;">Quản lý sản phẩm</a>
+  </div>
+
+  {% if not questions %}
+  <div style="padding:2rem;text-align:center;background:#f8fafc;border-radius:10px;color:#64748b;">Chưa có câu hỏi nào.</div>
+  {% endif %}
+
+  {% for question in questions %}
+  <article style="background:white;border:1px solid #e2e8f0;border-radius:10px;padding:1.2rem;margin-bottom:1rem;">
+    <div style="display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;color:#64748b;font-size:.9rem;">
+      <strong style="color:#1e293b;">{{ question.product_name }}</strong>
+      <span>{{ question.created_at[:16] }}</span>
+    </div>
+    <p style="margin:.8rem 0;"><strong>{{ question.user_name }}</strong>: {{ question.question }}</p>
+    {% if question.answer %}
+    <div style="padding:.7rem;background:#f0fdf4;border-radius:8px;color:#166534;">Đã trả lời: {{ question.answer }}</div>
+    {% endif %}
+    <form class="answer-form" data-question-id="{{ question.id }}" style="display:flex;gap:8px;margin-top:1rem;">
+      <input name="answer" value="{{ question.answer or '' }}" maxlength="1000" placeholder="Nhập câu trả lời..." required style="flex:1;padding:10px;border:1px solid #cbd5e1;border-radius:7px;">
+      <button type="submit" style="padding:10px 14px;border:0;border-radius:7px;background:#16a34a;color:white;cursor:pointer;">{{ 'Cập nhật' if question.answer else 'Trả lời' }}</button>
+    </form>
+  </article>
+  {% endfor %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.querySelectorAll('.answer-form').forEach(form => {
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const answer = form.answer.value.trim();
+    const response = await fetch(`/api/product/questions/${form.dataset.questionId}/answer`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({answer})
+    });
+    const data = await response.json();
+    if (data.ok) window.location.reload();
+    else window.toast?.error(data.error || 'Không thể lưu câu trả lời');
+  });
+});
+</script>
+{% endblock %}

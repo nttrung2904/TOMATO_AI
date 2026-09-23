@@ -377,6 +377,24 @@
         <h1 class="stats-title">📊 Thống kê hệ thống</h1>
         <a href="{{ url_for('admin_feedback') }}" class="back-btn">← Quay lại</a>
     </div>
+
+    {% if shop_stats %}
+    <div class="chart-section">
+        <h2 class="chart-title">🛍️ Tổng quan cửa hàng</h2>
+        <div class="stats-grid">
+            <div class="stat-card"><div class="stat-label">Doanh thu đơn hợp lệ</div><div class="stat-value">{{ shop_stats.revenue|int|format_number }}đ</div></div>
+            <div class="stat-card"><div class="stat-label">Đơn hàng</div><div class="stat-value">{{ shop_stats.order_count }}</div></div>
+            <div class="stat-card"><div class="stat-label">Yêu cầu đổi trả</div><div class="stat-value">{{ shop_stats.returned_count }}</div></div>
+            <div class="stat-card"><div class="stat-label">Sản phẩm sắp hết</div><div class="stat-value">{{ shop_stats.low_stock_count }}</div></div>
+        </div>
+        <h3 class="chart-title" style="font-size:1.05rem;">Sản phẩm bán chạy</h3>
+        <div class="disease-list">
+            {% for product in shop_stats.top_products %}
+            <div class="disease-item"><div class="disease-name">{{ product.name }}</div><div class="disease-count">{{ product.quantity }} sản phẩm</div></div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
     
     {% if not stats %}
     <div class="empty-state">

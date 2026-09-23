@@ -109,9 +109,67 @@
     color: #666;
     font-size: 0.95rem;
   }
+
+  .sold-count {
+    color: #666;
+    font-size: 0.95rem;
+    padding-left: 1rem;
+    border-left: 1px solid #ddd;
+  }
+
+  .review-summary {
+    display: grid;
+    grid-template-columns: 180px 1fr;
+    gap: 1.5rem;
+    align-items: center;
+    margin-bottom: 1.5rem;
+    padding: 1.25rem;
+    background: #fff8f5;
+    border: 1px solid #ffe1d7;
+    border-radius: 10px;
+  }
+
+  .review-summary-score {
+    text-align: center;
+    color: var(--tomato-600);
+  }
+
+  .review-summary-score strong {
+    display: block;
+    font-size: 2.25rem;
+    line-height: 1;
+  }
+
+  .review-summary-score span {
+    display: block;
+    margin-top: 0.45rem;
+    color: #777;
+    font-size: 0.85rem;
+  }
+
+  .review-summary-note {
+    margin: 0;
+    color: #666;
+    line-height: 1.6;
+  }
   
   [data-theme="dark"] .rating-text {
     color: #999;
+  }
+
+  [data-theme="dark"] .sold-count {
+    color: #999;
+    border-left-color: var(--bg-tertiary);
+  }
+
+  [data-theme="dark"] .review-summary {
+    background: var(--bg-tertiary);
+    border-color: #55413b;
+  }
+
+  [data-theme="dark"] .review-summary-score span,
+  [data-theme="dark"] .review-summary-note {
+    color: #bbb;
   }
   
   .product-price {
@@ -637,6 +695,7 @@
         <span class="rating-text" id="rating-text">
           {{ product.rating_avg or 0 }} ({{ product.rating_count or 0 }} đánh giá)
         </span>
+        <span class="sold-count">Đã bán {{ product.sold or 0 }}</span>
       </div>
       
       <div class="product-price">{{ "{:,.0f}".format(product.price) }}đ</div>
@@ -663,6 +722,22 @@
           ✅ Còn {{ product.stock }} sản phẩm
         {% endif %}
       </div>
+
+      {% if product.stock == 0 and session.get('user_id') and not session.get('is_admin') %}
+      <button type="button" id="stockAlertBtn" class="btn-wishlist" onclick="subscribeStockAlert()">🔔 Báo tôi khi có hàng</button>
+      {% endif %}
+
+      {% if session.get('user_id') and not session.get('is_admin') %}
+      <div style="margin-top: 12px; padding: 12px; background: #f7fbf8; border: 1px solid #dceee1; border-radius: 8px;">
+        <label for="cropExpenseSelect" style="display:block; font-weight:600; margin-bottom:6px;">Ghi vào chi phí mùa vụ</label>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <select id="cropExpenseSelect" style="flex:1; min-width:180px; padding:8px; border:1px solid #cfe0d4; border-radius:6px;">
+            <option value="">Chọn mùa vụ...</option>
+          </select>
+          <button type="button" class="btn-add-cart" style="padding:8px 12px;" onclick="addProductToCropExpense()">Ghi chi phí</button>
+        </div>
+      </div>
+      {% endif %}
       
       <p class="product-description">{{ product.description }}</p>
       
@@ -692,12 +767,20 @@
   <div class="reviews-section">
     <div class="reviews-header">
       <h2>💬  Đánh giá sản phẩm</h2>
-      {% if session.get('username') %}
+      {% if session.get('user_id') and not session.get('is_admin') %}
       <button class="btn-write-review" onclick="toggleReviewForm()">✍️ Viết đánh giá</button>
       {% endif %}
     </div>
+
+    <div class="review-summary">
+      <div class="review-summary-score">
+        <strong>{{ '%.1f'|format(product.rating_avg or 0) }} / 5</strong>
+        <span>{{ product.rating_count or 0 }} lượt đánh giá</span>
+      </div>
+      <p class="review-summary-note">Đánh giá từ khách hàng đã sử dụng sản phẩm. Hãy chia sẻ trải nghiệm thực tế của bạn để giúp những người trồng khác lựa chọn dễ hơn.</p>
+    </div>
     
-    {% if session.get('username') %}
+    {% if session.get('user_id') and not session.get('is_admin') %}
     <div class="review-form" id="reviewForm">
       <h3 style="margin-top: 0;">Viết đánh giá của bạn</h3>
       <form onsubmit="submitReview(event)">
@@ -745,6 +828,21 @@
         <p>Đang tải đánh giá...</p>
       </div>
     </div>
+  </div>
+
+  <div class="reviews-section" style="margin-top: 1.5rem;">
+    <div class="reviews-header">
+      <h2>❓ Hỏi đáp sản phẩm</h2>
+    </div>
+    {% if session.get('user_id') and not session.get('is_admin') %}
+    <div style="display:flex; gap:8px; margin-bottom:1.5rem;">
+      <input id="productQuestionInput" type="text" maxlength="500" placeholder="Hỏi về cách dùng, liều lượng..." style="flex:1; padding:10px; border:1px solid #ddd; border-radius:8px;">
+      <button type="button" class="btn-submit" onclick="submitProductQuestion()">Gửi câu hỏi</button>
+    </div>
+    {% else %}
+    <p style="color:#777;">Đăng nhập để đặt câu hỏi về sản phẩm.</p>
+    {% endif %}
+    <div id="productQuestionsList"><p style="color:#999;">Đang tải câu hỏi...</p></div>
   </div>
 </div>
 
@@ -902,6 +1000,74 @@ async function loadReviews() {
   }
 }
 
+async function loadProductQuestions() {
+  try {
+    const response = await fetch(`/api/product/${productId}/questions`);
+    const data = await response.json();
+    const list = document.getElementById('productQuestionsList');
+    if (!list) return;
+    if (!data.ok || !data.questions.length) {
+      list.innerHTML = '<p style="color:#999;">Chưa có câu hỏi nào. Hãy là người đầu tiên đặt câu hỏi!</p>';
+      return;
+    }
+    list.innerHTML = data.questions.map(item => `
+      <div style="padding:12px 0; border-top:1px solid #eee;">
+        <strong>💬 ${item.user_name}</strong>: ${item.question}
+        ${item.answer ? `<div style="margin:8px 0 0 20px; color:#456;">↳ <strong>Shop:</strong> ${item.answer}</div>` : '<div style="margin:8px 0 0 20px; color:#999;">Shop chưa trả lời</div>'}
+      </div>
+    `).join('');
+  } catch (error) {
+    console.error('Error loading product questions:', error);
+  }
+}
+
+async function submitProductQuestion() {
+  const input = document.getElementById('productQuestionInput');
+  const question = input?.value.trim();
+  if (!question) return window.toast.warning('Vui lòng nhập câu hỏi');
+  const response = await fetch(`/api/product/${productId}/questions`, {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({question})
+  });
+  const data = await response.json();
+  if (data.ok) { input.value = ''; window.toast.success('Đã gửi câu hỏi'); loadProductQuestions(); }
+  else window.toast.error(data.error || 'Không thể gửi câu hỏi');
+}
+
+async function subscribeStockAlert() {
+  const response = await fetch(`/api/product/${productId}/stock-alert`, {method: 'POST'});
+  const data = await response.json();
+  if (data.ok) {
+    const button = document.getElementById('stockAlertBtn');
+    if (button) { button.textContent = '✅ Đã đăng ký báo có hàng'; button.disabled = true; }
+    window.toast.success(data.message);
+  } else window.toast.error(data.error || 'Không thể đăng ký');
+}
+
+async function loadCropOptions() {
+  const select = document.getElementById('cropExpenseSelect');
+  if (!select) return;
+  const response = await fetch('/api/crops');
+  const data = await response.json();
+  if (data.ok) data.crops.forEach(crop => {
+    const option = document.createElement('option');
+    option.value = crop.id;
+    option.textContent = `${crop.crop_name} - ${crop.variety}`;
+    select.appendChild(option);
+  });
+}
+
+async function addProductToCropExpense() {
+  const cropId = document.getElementById('cropExpenseSelect')?.value;
+  if (!cropId) return window.toast.warning('Vui lòng chọn mùa vụ');
+  const response = await fetch(`/api/crops/${cropId}/expense-from-product`, {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({product_id: productId, quantity: 1})
+  });
+  const data = await response.json();
+  if (data.ok) window.toast.success('Đã ghi sản phẩm vào chi phí mùa vụ');
+  else window.toast.error(data.error || 'Không thể ghi chi phí');
+}
+
 // Toggle review form
 function toggleReviewForm() {
   const form = document.getElementById('reviewForm');
@@ -912,6 +1078,8 @@ function toggleReviewForm() {
 document.addEventListener('DOMContentLoaded', function() {
   displayProductRating();
   loadReviews();
+  loadProductQuestions();
+  loadCropOptions();
   checkWishlistStatus();
   
   const stars = document.querySelectorAll('#starRating .star');

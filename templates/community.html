@@ -110,6 +110,13 @@
                 <span class="shares-count">{{ post.shares }}</span>
                 <span>Chia sẻ</span>
               </button>
+
+              {% if session.get('user_id') and not session.get('is_admin') and session.get('user_id') != post.user_id %}
+              <button onclick="reportPost('{{ post.id }}')" class="action-btn report-btn" type="button" title="Báo cáo bài viết">
+                <span class="action-icon">⚑</span>
+                <span>Báo cáo</span>
+              </button>
+              {% endif %}
             </div>
           </article>
           {% endfor %}
@@ -574,6 +581,10 @@
     cursor: not-allowed;
   }
 
+  .report-btn {
+    color: #a33a32;
+  }
+
   .icon-btn {
     padding: 10px;
   }
@@ -875,6 +886,24 @@ function sharePost(postId) {
     .catch(err => {
       console.error('Share post error:', err);
       notify('Lỗi khi chia sẻ bài viết', 'error');
+    });
+}
+
+function reportPost(postId) {
+  const reason = window.prompt('Nhập lý do báo cáo (ví dụ: xúc phạm, spam, lừa đảo):');
+  if (reason === null || !reason.trim()) return;
+
+  const details = window.prompt('Mô tả thêm để admin xem xét (có thể bỏ qua):') || '';
+  fetch(`/api/community/post/${postId}/report`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ reason: reason.trim(), details: details.trim() })
+  })
+    .then(res => res.json())
+    .then(data => notify(data.message || data.error, data.ok ? 'success' : 'error'))
+    .catch(err => {
+      console.error('Report post error:', err);
+      notify('Lỗi khi gửi báo cáo bài viết', 'error');
     });
 }
 

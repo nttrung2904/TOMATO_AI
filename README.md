@@ -4,7 +4,7 @@ Web application để phát hiện bệnh trên lá cà chua sử dụng Deep Le
 
 ## Features
 
-- 🔍 Phát hiện 3 loại bệnh cà chua + healthy
+- 🔍 Phát hiện nhiều loại bệnh cà chua bằng ảnh, batch, webcam và AR
 - 🤖 Hỗ trợ 8 model architectures (VGG19, ResNet50, MobileNetV2, v.v.)
 - 🎨 5 preprocessing pipelines khác nhau
 - 💬 Chatbot hỗ trợ câu hỏi về bệnh cà chua
@@ -14,6 +14,9 @@ Web application để phát hiện bệnh trên lá cà chua sử dụng Deep Le
 - 🛒 Hệ thống shop và giỏ hàng
 - 🎮 Mini games (Quiz, Memory, Farm RPG)
 - 👤 Quản lý tài khoản và membership tiers
+- 🌱 Quản lý mùa vụ, lịch chăm sóc, chi phí và dự đoán năng suất
+- 🛍️ Đánh giá, hỏi đáp, mua lại, gợi ý sản phẩm theo bệnh và báo có hàng
+- 👥 Cộng đồng, messenger, wiki, video tutorials, live streams và bản đồ dịch bệnh
 
 ## Setup
 
@@ -62,7 +65,7 @@ python build_sample_features.py
 ### 7. Run application
 
 ```bash
-python app.py
+python tomato/app.py
 ```
 
 App sẽ chạy tại: http://localhost:5000
@@ -70,16 +73,15 @@ App sẽ chạy tại: http://localhost:5000
 ## Project Structure
 
 ```
-web_tomato_1/
-├── app.py                      # Main Flask application
-├── utils.py                    # Utility functions
-├── build_sample_features.py    # Pre-compute sample features
+web_tomato/
+├── tomato/app.py               # Main Flask application
+├── tomato/utils.py             # Utility functions
 ├── requirements.txt            # Python dependencies
 ├── .env.example               # Environment variables template
 ├── data/                      # Datasets
-│   ├── tomato_answer_question.xlsx
-│   ├── chat_logs.jsonl
-│   └── sample_features.pkl
+│   ├── users.jsonl, orders.jsonl, products.jsonl
+│   ├── crops.jsonl, care_schedules.jsonl
+│   └── reviews.jsonl, product_questions.jsonl
 ├── model/                     # Pre-trained models
 │   ├── avg_hsv/
 │   ├── median_cmyk/

@@ -48,7 +48,7 @@
     .back-btn:hover{ text-decoration:underline }
 
     /* Responsive: stack input + info vertically on small screens */
-    @media (max-width:980px){ 
+    @media (max-width:980px){
       .input-info-row{ flex-direction:column; align-items:center }
       .input-col{ width:100%; flex:0 0 auto }
       .input-col:after{ display:none }
@@ -57,7 +57,7 @@
       .aside-columns .image-panel{ flex:0 0 auto; width:100% }
     }
   </style>
-  
+
   <div class="result-layout">
     <main class="result-main">
       <div class="card result-card {% if rejected_not_tomato %}rejected{% endif %}">
@@ -71,7 +71,7 @@
           <div style="width:100%;margin-bottom:8px;"><strong>Model:</strong> <span style="color:#1976d2">{{ model_name }}</span></div>
           <div style="width:100%;margin-bottom:8px;"><strong>Pipeline:</strong> <span style="color:var(--leaf-600)">{{ pipeline_key }}</span></div>
         </div>
-        
+
         <!-- Image Quality Assessment -->
         {% if image_quality %}
         <div style="margin:12px 0; padding:14px; background:linear-gradient(135deg, {% if image_quality.quality_score >= 70 %}#e8f5e9{% elif image_quality.quality_score >= 50 %}#fff9e6{% else %}#ffebee{% endif %} 0%, #ffffff 100%); border-radius:10px; border-left:4px solid {% if image_quality.quality_score >= 70 %}#4caf50{% elif image_quality.quality_score >= 50 %}#ffc107{% else %}#f44336{% endif %};">
@@ -86,13 +86,13 @@
               </div>
             </div>
           </div>
-          
+
           {% if image_quality.warning_message %}
           <div style="padding:10px;background:rgba(255,152,0,0.1);border-radius:6px;margin-bottom:10px;font-size:0.95em;color:#e65100;">
             {{ image_quality.warning_message }}
           </div>
           {% endif %}
-          
+
           {% if image_quality.issues and image_quality.quality_score < 85 %}
           <details style="margin-top:10px;">
             <summary style="cursor:pointer;font-weight:600;color:#555;font-size:0.9em;padding:6px;background:rgba(0,0,0,0.03);border-radius:4px;">
@@ -107,7 +107,7 @@
             </div>
           </details>
           {% endif %}
-          
+
           <details style="margin-top:10px;" {% if image_quality.quality_score < 70 %}open{% endif %}>
             <summary style="cursor:pointer;font-weight:600;color:#555;font-size:0.9em;padding:6px;background:rgba(0,0,0,0.03);border-radius:4px;">
               💡 Gợi ý cải thiện
@@ -122,7 +122,7 @@
           </details>
         </div>
         {% endif %}
-        
+
         {# possibly_not_tomato warning moved below to avoid duplicate messages #}
         {% if show_feedback %}
         <div style="margin-top:8px;" id="confirm-buttons">
@@ -162,7 +162,7 @@
                   &nbsp;&nbsp;→ <strong>Tổng hợp: {{ sim_info.negative_sim|round(3) }}</strong> (ngưỡng từ chối: 0.75)
                 </div>
                 <div style="margin-top:8px;padding-top:8px;border-top:1px solid #ddd;">
-                  <strong>Kết luận:</strong> Ảnh bị từ chối vì độ tương đồng với "không phải lá" ({{ sim_info.negative_sim|round(3) }}) 
+                  <strong>Kết luận:</strong> Ảnh bị từ chối vì độ tương đồng với "không phải lá" ({{ sim_info.negative_sim|round(3) }})
                   vượt ngưỡng 0.75 và độ tương đồng với lá cà chua ({{ sim_info.positive_sim|round(3) }}) dưới 0.60.
                 </div>
               </div>
@@ -192,7 +192,7 @@
                   &nbsp;&nbsp;→ <strong>Tổng hợp: {{ sim_info.negative_sim|round(3) }}</strong> (cần < 0.75)
                 </div>
                 <div style="margin-top:8px;padding-top:8px;border-top:1px solid #ddd;">
-                  <strong>Kết luận:</strong> Ảnh có độ tương đồng với lá cà chua ({{ sim_info.positive_sim|round(3) }}) thấp hơn 0.60 
+                  <strong>Kết luận:</strong> Ảnh có độ tương đồng với lá cà chua ({{ sim_info.positive_sim|round(3) }}) thấp hơn 0.60
                   và/hoặc độ tin cậy model thấp.
                 </div>
               </div>
@@ -216,7 +216,7 @@
 
         <div id="prediction-block" {% if show_feedback or possibly_not_tomato or rejected_not_tomato %}style="display:none"{% endif %}>
           <div class="prediction-list">
-          {% for cname, p in probs %} 
+          {% for cname, p in probs %}
             <div class="pred-item {% if cname == predicted_label %}is-predicted-main{% endif %}">
               <div class="pred-left">
                 <div>
@@ -234,7 +234,7 @@
             </div>
           {% endfor %}
           </div>
-          
+
           <!-- Severity Assessment Section -->
           {% if severity and not rejected_not_tomato %}
           <div style="margin-top: 24px; padding: 18px; background: linear-gradient(135deg, {{ severity.color }}15 0%, {{ severity.color }}08 100%); border-radius: 12px; border-left: 4px solid {{ severity.color }};">
@@ -247,7 +247,7 @@
                 <span style="font-size: 1.3em; font-weight: 700; color: {{ severity.color }};">{{ severity.level }}</span>
               </div>
             </div>
-            
+
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 14px; padding: 12px; background: rgba(255,255,255,0.7); border-radius: 8px;">
               <div style="text-align: center;">
                 <div style="font-size: 0.85em; color: #6c757d; margin-bottom: 4px;">Severity Score</div>
@@ -262,11 +262,11 @@
                 <div style="font-size: 1.5em; font-weight: 700; color: #495057;">{{ severity.confidence }}%</div>
               </div>
             </div>
-            
+
             <div style="margin-top: 12px; padding: 12px; background: rgba(255,255,255,0.8); border-radius: 8px;">
               <strong style="color: #2c3e50; display: block; margin-bottom: 8px;">📋 Mô tả:</strong>
               <p style="margin: 0 0 12px 0; color: #495057; line-height: 1.6;">{{ severity.description }}</p>
-              
+
               <strong style="color: #2c3e50; display: block; margin-bottom: 8px;">💡 Khuyến nghị xử lý:</strong>
               <ul style="margin: 0; padding-left: 20px; color: #495057; line-height: 1.7;">
                 {% for rec in severity.recommendations %}
@@ -274,7 +274,7 @@
                 {% endfor %}
               </ul>
             </div>
-            
+
             {% if severity.level in ['Severe', 'Critical'] %}
             <div style="margin-top: 12px; padding: 12px; background: #fff3cd; border: 1px solid #ffc107; border-radius: 8px; display: flex; align-items: start; gap: 10px;">
               <span style="font-size: 1.5em;">⚠️</span>
@@ -288,7 +288,7 @@
             {% endif %}
           </div>
           {% endif %}
-          
+
           <!-- Action Buttons -->
           <div style="margin-top: 20px; padding-top: 16px; border-top: 1px solid #e9ecef;">
             <div style="display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap;">
@@ -298,7 +298,7 @@
                 </svg>
                 Dự đoán ảnh khác
               </a>
-              
+
               <div style="display: flex; gap: 12px; align-items: center;">
                 {% if prediction_id %}
                 <button onclick="exportPDF()" class="btn" style="display: inline-flex; align-items: center; gap: 8px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; padding: 10px 18px;">
@@ -309,7 +309,7 @@
                   Xuất báo cáo PDF
                 </button>
                 {% endif %}
-                
+
                 <a href="{{ url_for('history') }}" class="btn" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; border: none; display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; text-decoration: none;">
                   <svg width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
                     <path d="M1 2.828c.885-.37 2.154-.769 3.388-.893 1.33-.134 2.458.063 3.112.752v9.746c-.935-.53-2.12-.603-3.213-.493-1.18.12-2.37.461-3.287.811V2.828zm7.5-.141c.654-.689 1.782-.886 3.112-.752 1.234.124 2.503.523 3.388.893v9.923c-.918-.35-2.107-.692-3.287-.81-1.094-.111-2.278-.039-3.213.492V2.687zM8 1.783C7.015.936 5.587.81 4.287.94c-1.514.153-3.042.672-3.994 1.105A.5.5 0 0 0 0 2.5v11a.5.5 0 0 0 .707.455c.882-.4 2.303-.881 3.68-1.02 1.409-.142 2.59.087 3.223.877a.5.5 0 0 0 .78 0c.633-.79 1.814-1.019 3.222-.877 1.378.139 2.8.62 3.681 1.02A.5.5 0 0 0 16 13.5v-11a.5.5 0 0 0-.293-.455c-.952-.433-2.48-.952-3.994-1.105C10.413.809 8.985.936 8 1.783z"/>
@@ -337,7 +337,20 @@
           </h3>
           <img src="{{ image_path }}" alt="Ảnh đã xử lý">
         </div>
-        
+
+        {% if shop_recommendations %}
+        <div class="info-panel" style="margin-top:16px;">
+          <h3 style="margin-top:0; color:var(--text-primary);">🛒 Sản phẩm phù hợp với kết quả</h3>
+          <p style="color:#667;">Gợi ý tham khảo theo nhóm bệnh nhận diện được:</p>
+          {% for product in shop_recommendations %}
+          <a href="{{ url_for('product_detail', product_id=product.id) }}" style="display:flex; gap:10px; align-items:center; padding:9px 0; border-top:1px solid #eee; text-decoration:none; color:inherit;">
+            <img src="{{ url_for('static', filename=product.image) }}" alt="{{ product.name }}" style="width:48px; height:48px; object-fit:cover; border-radius:6px;">
+            <span style="flex:1;"><strong>{{ product.name }}</strong><br><small>★ {{ product.rating_avg or 0 }} · {{ product.price|int|format_number }}đ</small></span>
+          </a>
+          {% endfor %}
+        </div>
+        {% endif %}
+
         <!-- Thông tin bệnh & Phòng ngừa -->
         <div class="info-panel" {% if possibly_not_tomato and not show_feedback %}style="display:none"{% endif %}>
           <div class="collapsible" onclick="toggleCollapse('disease-body')" style="cursor:pointer;display:flex;align-items:center;gap:10px;padding-bottom:12px;border-bottom:1px solid #e9ecef;">
@@ -348,7 +361,7 @@
             </svg>
             <h3 style="margin:0;flex:1;font-size:1.1em;color:var(--text-primary);">Thông tin bệnh & Phòng ngừa</h3>
           </div>
-          
+
           <div id="disease-body" class="collapse-body open">
             <div class="disease-content">
               <strong>{{ disease_info.name }}</strong>
@@ -364,6 +377,16 @@
                   </li>
                 {% endfor %}
                 </ul>
+
+              <h4 style="margin-top:20px;">🧪 Hướng xử lý đề xuất</h4>
+              <ul style="margin:8px 0 0 0;padding-left:20px;">
+                {% for treatment in disease_info.treatment_plan %}
+                  <li style="margin-bottom:8px;line-height:1.6;">{{ treatment }}</li>
+                {% endfor %}
+              </ul>
+              <div style="margin-top:14px;padding:10px 12px;background:#fff8e1;border:1px solid #ffe082;border-radius:8px;color:#795548;font-size:0.9em;line-height:1.5;">
+                ⚠️ {{ disease_info.treatment_warning }}
+              </div>
               </div>
             </div>
           </div>
@@ -420,7 +443,7 @@
         const cb = document.getElementById('confirm-buttons');
         if(pb) pb.style.display = 'block';
         if(cb) cb.style.display = 'none';
-        
+
         // Hiển thị thông tin bệnh nếu đang bị ẩn
         try{
           const aside = document.getElementById('disease-aside');
@@ -428,25 +451,25 @@
           const meta = document.getElementById('meta-info');
           if(meta) meta.style.display = 'block';
         }catch(e){}
-        
+
         // Ẩn các cảnh báo/thông báo từ chối trong thẻ kết quả
         try{
           const alerts = document.querySelectorAll('.card.result-card .alert');
           alerts.forEach(a => a.style.display = 'none');
         }catch(e){}
-        
+
         // Xóa class "rejected" khỏi thẻ kết quả nếu có
         try{
           const card = document.querySelector('.card.result-card');
           if(card) card.classList.remove('rejected');
         }catch(e){}
-        
+
         // Hiển thị thẻ thông tin nếu đang bị ẩn
         try{
           const infoCard = document.querySelector('.card.info-card');
           if(infoCard) infoCard.style.display = 'block';
         }catch(e){}
-        
+
         setTimeout(()=> msg.textContent = '', 3000);
       });
 
@@ -528,15 +551,15 @@
           }
           return;
         }
-        
+
         // Show loading toast
         if (window.toast) {
           window.toast.info('Đang tạo báo cáo PDF...', 3000);
         }
-        
+
         // Navigate to export URL
         window.location.href = `/export/${predictionId}`;
-        
+
         // Show success after delay
         setTimeout(() => {
           if (window.toast) {

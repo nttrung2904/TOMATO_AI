@@ -10,7 +10,7 @@
     .container {
       padding-top: 20px !important;
     }
-    
+
     /* Single Line Header */
     .site-header-wrapper {
       background: white;
@@ -27,24 +27,24 @@
       margin-left: 0;
       padding-left: 20px;
     }
-    
+
     [data-theme="dark"] .site-header-wrapper {
       background: var(--bg-secondary);
       box-shadow: 0 2px 8px rgba(0,0,0,0.3);
     }
-    
+
     .site-brand {
       display: flex;
       align-items: center;
       gap: 10px;
       flex-shrink: 0;
     }
-    
+
     .site-brand img {
       width: 35px;
       height: 35px;
     }
-    
+
     .site-brand h1 {
       margin: 0;
       font-size: 1.15em;
@@ -53,7 +53,7 @@
       letter-spacing: 0.3px;
       white-space: nowrap;
     }
-    
+
     [data-theme="dark"] .site-brand h1 {
       color: var(--tomato-400);
     }
@@ -353,7 +353,7 @@
     [data-theme="dark"] .weather-error {
       color: #d8e2dc;
     }
-    
+
     .site-navigation {
       display: flex;
       justify-content: flex-end;
@@ -375,7 +375,7 @@
       max-width: min(260px, calc(100vw - 40px));
       pointer-events: auto;
     }
-    
+
     .site-navigation .nav-link {
       padding: 10px 16px;
       font-size: 1.1rem;
@@ -391,7 +391,7 @@
       align-items: center;
       gap: 8px;
     }
-    
+
     .site-navigation .nav-link:hover {
       transform: translateY(-2px);
       background: linear-gradient(90deg, #dc3545 0%, #28a745 100%);
@@ -401,14 +401,14 @@
       filter: brightness(1.2);
       border-color: rgba(220, 53, 69, 0.3);
     }
-    
+
     [data-theme="dark"] .site-navigation .nav-link {
       background: linear-gradient(90deg, #ff6b7a 0%, #51cf66 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       background-clip: text;
     }
-    
+
     [data-theme="dark"] .site-navigation .nav-link:hover {
       background: linear-gradient(90deg, #ff6b7a 0%, #51cf66 100%);
       -webkit-background-clip: text;
@@ -417,13 +417,13 @@
       filter: brightness(1.2);
       border-color: rgba(255, 107, 122, 0.3);
     }
-    
+
     /* Dropdown Menu Styles */
     .nav-dropdown {
       position: relative;
       display: inline-block;
     }
-    
+
     .nav-dropdown-btn {
       padding: 10px 16px;
       font-size: 1.1rem;
@@ -440,7 +440,7 @@
       gap: 8px;
       transition: all 0.3s ease;
     }
-    
+
     .nav-dropdown-btn:hover {
       transform: translateY(-2px);
       background: linear-gradient(90deg, #dc3545 0%, #28a745 100%);
@@ -450,14 +450,14 @@
       filter: brightness(1.2);
       border-color: rgba(220, 53, 69, 0.3);
     }
-    
+
     [data-theme="dark"] .nav-dropdown-btn {
       background: linear-gradient(90deg, #ff6b7a 0%, #51cf66 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       background-clip: text;
     }
-    
+
     [data-theme="dark"] .nav-dropdown-btn:hover {
       background: linear-gradient(90deg, #ff6b7a 0%, #51cf66 100%);
       -webkit-background-clip: text;
@@ -466,13 +466,13 @@
       filter: brightness(1.2);
       border-color: rgba(255, 107, 122, 0.3);
     }
-    
+
     /* Language Switcher Button */
     .language-switcher {
       position: relative;
       display: inline-block;
     }
-    
+
     .language-switcher button {
       padding: 10px 16px;
       font-size: 1.1rem;
@@ -489,29 +489,29 @@
       gap: 8px;
       transition: all 0.3s ease;
     }
-    
+
     .language-switcher button:hover {
       transform: translateY(-2px);
       filter: brightness(1.2);
       border-color: rgba(220, 53, 69, 0.3);
     }
-    
+
     [data-theme="dark"] .language-switcher button {
       background: linear-gradient(90deg, #ff6b7a 0%, #51cf66 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       background-clip: text;
     }
-    
+
     [data-theme="dark"] .language-switcher button:hover {
       filter: brightness(1.2);
       border-color: rgba(255, 107, 122, 0.3);
     }
-    
+
     .language-switcher button svg {
       fill: url(#navGradient);
     }
-    
+
     .language-menu {
       display: none;
       position: absolute;
@@ -525,17 +525,17 @@
       z-index: 1000;
       overflow: hidden;
     }
-    
+
     [data-theme="dark"] .language-menu {
       background: var(--bg-secondary);
       box-shadow: 0 8px 24px rgba(0,0,0,0.4);
     }
-    
+
     .language-menu.show {
       display: block;
       animation: slideDown 0.3s ease;
     }
-    
+
     .language-menu a {
       display: flex;
       align-items: center;
@@ -546,24 +546,24 @@
       border-bottom: 1px solid #f0f0f0;
       transition: all 0.2s;
     }
-    
+
     .language-menu a:last-child {
       border-bottom: none;
     }
-    
+
     [data-theme="dark"] .language-menu a {
       color: #ddd;
       border-bottom-color: var(--bg-tertiary);
     }
-    
+
     .language-menu a:hover {
       background: #f8f9fa;
     }
-    
+
     [data-theme="dark"] .language-menu a:hover {
       background: var(--bg-tertiary);
     }
-    
+
     .nav-dropdown-menu {
       display: none;
       position: absolute;
@@ -577,17 +577,17 @@
       z-index: 1000;
       overflow: hidden;
     }
-    
+
     [data-theme="dark"] .nav-dropdown-menu {
       background: var(--bg-secondary);
       box-shadow: 0 8px 24px rgba(0,0,0,0.4);
     }
-    
+
     .nav-dropdown-menu.show {
       display: block;
       animation: slideDown 0.3s ease;
     }
-    
+
     @keyframes slideDown {
       from {
         opacity: 0;
@@ -598,7 +598,7 @@
         transform: translateY(0);
       }
     }
-    
+
     .nav-dropdown-item {
       display: flex;
       align-items: center;
@@ -609,37 +609,37 @@
       border-bottom: 1px solid #f0f0f0;
       position: relative;
     }
-    
+
     .nav-dropdown-item span {
       background: linear-gradient(90deg, #dc3545 0%, #28a745 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       background-clip: text;
     }
-    
+
     .nav-dropdown-item:last-child {
       border-bottom: none;
     }
-    
+
     [data-theme="dark"] .nav-dropdown-item {
       border-bottom-color: var(--bg-tertiary);
     }
-    
+
     [data-theme="dark"] .nav-dropdown-item span {
       background: linear-gradient(90deg, #ff6b7a 0%, #51cf66 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       background-clip: text;
     }
-    
+
     .nav-dropdown-item:hover {
       background: rgba(0, 0, 0, 0.03);
     }
-    
+
     [data-theme="dark"] .nav-dropdown-item:hover {
       background: var(--bg-tertiary);
     }
-    
+
     .site-navigation .nav-link svg,
     .nav-dropdown-btn svg,
     .nav-dropdown-item svg {
@@ -647,12 +647,12 @@
       height: 16px;
       fill: url(#navGradient);
     }
-    
+
     /* User Menu Dropdown */
     .user-menu {
       position: relative;
     }
-    
+
     .user-menu-trigger {
       padding: 7px 12px;
       font-size: 0.82rem;
@@ -667,23 +667,23 @@
       font-weight: 600;
       transition: all 0.3s;
     }
-    
+
     [data-theme="dark"] .user-menu-trigger {
       background: var(--bg-secondary);
       color: var(--tomato-400);
       border-color: var(--tomato-800);
     }
-    
+
     .user-menu-trigger:hover {
       background: var(--tomato-100);
       border-color: var(--tomato-300);
       transform: translateY(-1px);
     }
-    
+
     [data-theme="dark"] .user-menu-trigger:hover {
       background: var(--tomato-900);
     }
-    
+
     .user-menu-dropdown {
       position: absolute;
       top: calc(100% + 8px);
@@ -699,52 +699,52 @@
       z-index: 1000;
       overflow: hidden;
     }
-    
+
     [data-theme="dark"] .user-menu-dropdown {
       background: var(--bg-secondary);
       box-shadow: 0 8px 24px rgba(0,0,0,0.5);
     }
-    
+
     .user-menu.active .user-menu-dropdown {
       opacity: 1;
       visibility: visible;
       transform: translateY(0);
     }
-    
+
     .user-menu-header {
       padding: 15px;
       background: var(--tomato-50);
       border-bottom: 1px solid var(--tomato-100);
     }
-    
+
     [data-theme="dark"] .user-menu-header {
       background: var(--tomato-900);
       border-bottom-color: var(--tomato-800);
     }
-    
+
     .user-menu-name {
       font-weight: 600;
       color: var(--tomato-700);
       margin-bottom: 3px;
     }
-    
+
     [data-theme="dark"] .user-menu-name {
       color: var(--tomato-400);
     }
-    
+
     .user-menu-email {
       font-size: 0.8em;
       color: #666;
     }
-    
+
     [data-theme="dark"] .user-menu-email {
       color: #999;
     }
-    
+
     .user-menu-items {
       padding: 8px 0;
     }
-    
+
     .user-menu-item {
       display: flex;
       align-items: center;
@@ -755,35 +755,35 @@
       transition: background 0.2s;
       cursor: pointer;
     }
-    
+
     [data-theme="dark"] .user-menu-item {
       color: #ddd;
     }
-    
+
     .user-menu-item:hover {
       background: #f5f5f5;
     }
-    
+
     [data-theme="dark"] .user-menu-item:hover {
       background: var(--bg-tertiary);
     }
-    
+
     .user-menu-item svg {
       width: 18px;
       height: 18px;
       fill: currentColor;
     }
-    
+
     .user-menu-divider {
       height: 1px;
       background: #e0e0e0;
       margin: 8px 0;
     }
-    
+
     [data-theme="dark"] .user-menu-divider {
       background: var(--bg-tertiary);
     }
-    
+
     /* Notification Bell */
     .notification-bell {
       position: relative;
@@ -798,21 +798,21 @@
       cursor: pointer;
       transition: all 0.3s;
     }
-    
+
     [data-theme="dark"] .notification-bell {
       background: var(--bg-secondary);
       color: var(--tomato-400);
     }
-    
+
     .notification-bell:hover {
       background: var(--tomato-100);
       transform: scale(1.05);
     }
-    
+
     [data-theme="dark"] .notification-bell:hover {
       background: var(--tomato-900);
     }
-    
+
     .notification-badge {
       position: absolute;
       top: 4px;
@@ -827,12 +827,12 @@
       text-align: center;
       animation: pulse 2s infinite;
     }
-    
+
     @keyframes pulse {
       0%, 100% { transform: scale(1); }
       50% { transform: scale(1.1); }
     }
-    
+
     .notification-dropdown {
       position: absolute;
       top: calc(100% + 10px);
@@ -851,18 +851,18 @@
       display: flex;
       flex-direction: column;
     }
-    
+
     [data-theme="dark"] .notification-dropdown {
       background: var(--bg-secondary);
       box-shadow: 0 8px 24px rgba(0,0,0,0.5);
     }
-    
+
     .notification-bell.active .notification-dropdown {
       opacity: 1;
       visibility: visible;
       transform: translateY(0);
     }
-    
+
     .notification-header {
       padding: 15px;
       background: var(--tomato-50);
@@ -871,37 +871,37 @@
       justify-content: space-between;
       align-items: center;
     }
-    
+
     [data-theme="dark"] .notification-header {
       background: var(--tomato-900);
       border-bottom-color: var(--border-color);
     }
-    
+
     .notification-title {
       font-weight: 600;
       color: var(--tomato-700);
     }
-    
+
     [data-theme="dark"] .notification-title {
       color: var(--tomato-400);
     }
-    
+
     .mark-all-read {
       font-size: 0.75em;
       color: var(--tomato-600);
       cursor: pointer;
       text-decoration: underline;
     }
-    
+
     .mark-all-read:hover {
       color: var(--tomato-700);
     }
-    
+
     .notification-list {
       overflow-y: auto;
       max-height: 400px;
     }
-    
+
     .notification-item {
       padding: 12px 15px;
       border-bottom: 1px solid #f0f0f0;
@@ -909,27 +909,27 @@
       transition: background 0.2s;
       position: relative;
     }
-    
+
     [data-theme="dark"] .notification-item {
       border-bottom-color: var(--border-color);
     }
-    
+
     .notification-item:hover {
       background: #f8f9fa;
     }
-    
+
     [data-theme="dark"] .notification-item:hover {
       background: var(--bg-tertiary);
     }
-    
+
     .notification-item.unread {
       background: var(--tomato-25);
     }
-    
+
     [data-theme="dark"] .notification-item.unread {
       background: rgba(76, 175, 80, 0.05);
     }
-    
+
     .notification-item.unread::before {
       content: '';
       position: absolute;
@@ -941,7 +941,7 @@
       background: var(--tomato-500);
       border-radius: 50%;
     }
-    
+
     .notification-item-title {
       font-weight: 600;
       color: #333;
@@ -949,63 +949,63 @@
       font-size: 0.9em;
       padding-left: 10px;
     }
-    
+
     [data-theme="dark"] .notification-item-title {
       color: #ddd;
     }
-    
+
     .notification-item-message {
       font-size: 0.85em;
       color: #666;
       margin-bottom: 4px;
       padding-left: 10px;
     }
-    
+
     [data-theme="dark"] .notification-item-message {
       color: #aaa;
     }
-    
+
     .notification-item-time {
       font-size: 0.75em;
       color: #999;
       padding-left: 10px;
     }
-    
+
     .notification-empty {
       padding: 40px 20px;
       text-align: center;
       color: #999;
     }
-    
+
     .notification-footer {
       padding: 12px;
       background: #f8f9fa;
       border-top: 1px solid #e0e0e0;
       text-align: center;
     }
-    
+
     [data-theme="dark"] .notification-footer {
       background: var(--bg-tertiary);
       border-top-color: var(--border-color);
     }
-    
+
     .notification-footer a {
       color: var(--tomato-600);
       text-decoration: none;
       font-size: 0.85em;
       font-weight: 600;
     }
-    
+
     .notification-footer a:hover {
       text-decoration: underline;
     }
-    
+
     .auth-links {
       display: flex;
       gap: 10px;
       align-items: center;
     }
-    
+
     .auth-link {
       padding: 7px 15px;
       font-size: 0.82rem;
@@ -1017,38 +1017,38 @@
       align-items: center;
       gap: 6px;
     }
-    
+
     .auth-link.primary {
       background: var(--tomato-500);
       color: white;
     }
-    
+
     .auth-link.primary:hover {
       background: var(--tomato-600);
       transform: translateY(-1px);
     }
-    
+
     .auth-link.secondary {
       background: transparent;
       color: var(--tomato-600);
       border: 1px solid var(--tomato-300);
     }
-    
+
     [data-theme="dark"] .auth-link.secondary {
       color: var(--tomato-400);
       border-color: var(--tomato-800);
     }
-    
+
     .auth-link.secondary:hover {
       background: var(--tomato-50);
       border-color: var(--tomato-400);
       transform: translateY(-1px);
     }
-    
+
     [data-theme="dark"] .auth-link.secondary:hover {
       background: var(--tomato-900);
     }
-    
+
     @media (max-width: 1100px) {
       .site-brand h1 {
         font-size: 1em;
@@ -1059,38 +1059,38 @@
         top: 270px;
         max-width: calc(100vw - 20px);
       }
-      
+
       .site-navigation .nav-link {
         padding: 8px 12px;
         font-size: 0.95rem;
       }
-      
+
       .nav-dropdown-btn {
         padding: 8px 12px;
         font-size: 0.95rem;
       }
     }
-    
+
     @media (max-width: 768px) {
       .site-header-wrapper {
         flex-direction: column;
         padding: 10px;
         gap: 10px;
       }
-      
+
       .site-brand {
         justify-content: center;
       }
-      
+
       .site-brand h1 {
         font-size: 0.95em;
       }
-      
+
       .site-brand img {
         width: 30px;
         height: 30px;
       }
-      
+
       .left-info-panel {
         position: static;
         width: 100%;
@@ -1111,33 +1111,33 @@
         width: 100%;
         flex-wrap: wrap;
       }
-      
+
       .site-navigation .nav-link {
         padding: 8px 10px;
         font-size: 0.85rem;
         gap: 4px;
       }
-      
+
       .site-navigation .nav-link span {
         display: none;
       }
-      
+
       .nav-dropdown-btn {
         padding: 8px 10px;
         font-size: 0.85rem;
       }
-      
+
       .nav-dropdown-btn span:first-of-type {
         display: none;
       }
-      
+
       .nav-dropdown-menu {
         right: auto;
         left: 50%;
         transform: translateX(-50%);
       }
     }
-    
+
     /* Toast Notification System */
     .toast-container {
       position: fixed;
@@ -1149,7 +1149,7 @@
       gap: 10px;
       max-width: 400px;
     }
-    
+
     .toast {
       background: white;
       padding: 16px 20px;
@@ -1165,41 +1165,41 @@
       cursor: pointer;
       transition: transform 0.2s, box-shadow 0.2s;
     }
-    
+
     .toast:hover {
       transform: translateX(-5px);
       box-shadow: 0 10px 30px rgba(0,0,0,0.2);
     }
-    
+
     .toast-success { border-left-color: #4CAF50; }
     .toast-error { border-left-color: #f44336; }
     .toast-warning { border-left-color: #ff9800; }
     .toast-info { border-left-color: #2196F3; }
-    
+
     .toast-icon {
       font-size: 24px;
       flex-shrink: 0;
     }
-    
+
     .toast-content {
       flex: 1;
       display: flex;
       flex-direction: column;
       gap: 4px;
     }
-    
+
     .toast-title {
       font-weight: 600;
       color: #333;
       font-size: 0.95rem;
     }
-    
+
     .toast-message {
       color: #666;
       font-size: 0.85rem;
       line-height: 1.4;
     }
-    
+
     .toast-close {
       background: none;
       border: none;
@@ -1215,12 +1215,12 @@
       border-radius: 50%;
       transition: background 0.2s, color 0.2s;
     }
-    
+
     .toast-close:hover {
       background: #f0f0f0;
       color: #333;
     }
-    
+
     .toast-progress {
       position: absolute;
       bottom: 0;
@@ -1230,7 +1230,7 @@
       opacity: 0.3;
       animation: progress 5s linear;
     }
-    
+
     @keyframes slideIn {
       from {
         transform: translateX(400px);
@@ -1241,23 +1241,23 @@
         opacity: 1;
       }
     }
-    
+
     @keyframes slideOut {
       to {
         transform: translateX(400px);
         opacity: 0;
       }
     }
-    
+
     @keyframes progress {
       from { width: 100%; }
       to { width: 0%; }
     }
-    
+
     .toast.removing {
       animation: slideOut 0.3s ease forwards;
     }
-    
+
     @media (max-width: 480px) {
       .toast-container {
         left: 10px;
@@ -1290,18 +1290,18 @@
       z-index: 997;
       text-decoration: none;
     }
-    
+
     .support-chat-btn:hover {
       transform: scale(1.1);
       box-shadow: 0 6px 30px rgba(102, 126, 234, 0.6);
     }
-    
+
     .support-chat-btn svg {
       width: 32px;
       height: 32px;
       fill: currentColor;
     }
-    
+
     .support-chat-btn .support-tooltip {
       position: absolute;
       right: 75px;
@@ -1319,12 +1319,12 @@
       transition: opacity 0.3s, transform 0.3s;
       box-shadow: 0 4px 12px rgba(0,0,0,0.3);
     }
-    
+
     .support-chat-btn:hover .support-tooltip {
       opacity: 1;
       transform: translateY(-50%) translateX(-5px);
     }
-    
+
     .support-chat-btn .support-tooltip::after {
       content: '';
       position: absolute;
@@ -1337,16 +1337,16 @@
       border-top: 6px solid transparent;
       border-bottom: 6px solid transparent;
     }
-    
+
     [data-theme="dark"] .support-chat-btn .support-tooltip {
       background: rgba(255, 255, 255, 0.95);
       color: #333;
     }
-    
+
     [data-theme="dark"] .support-chat-btn .support-tooltip::after {
       border-left-color: rgba(255, 255, 255, 0.95);
     }
-    
+
     /* Support Chat Badge */
     .support-chat-badge {
       position: absolute;
@@ -1366,7 +1366,7 @@
       box-shadow: 0 2px 6px rgba(0,0,0,0.3);
       animation: pulse 2s infinite;
     }
-    
+
     @keyframes pulse {
       0%, 100% {
         transform: scale(1);
@@ -1375,11 +1375,11 @@
         transform: scale(1.1);
       }
     }
-    
+
     [data-theme="dark"] .support-chat-badge {
       border-color: var(--bg-primary);
     }
-    
+
     @media (max-width: 768px) {
       .support-chat-btn {
         bottom: 80px;
@@ -1387,12 +1387,12 @@
         width: 50px;
         height: 50px;
       }
-      
+
       .support-chat-btn svg {
         width: 26px;
         height: 26px;
       }
-      
+
       .support-chat-btn .support-tooltip {
         display: none;
       }
@@ -2199,6 +2199,83 @@
     [data-theme="dark"] .container .modal textarea {
       background: #24362e;
     }
+
+    /* Forecast Cards Styling */
+    .forecast-card {
+      padding: 12px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(40, 167, 69, 0.1), rgba(255, 193, 7, 0.12));
+      border: 1px solid rgba(40, 167, 69, 0.16);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      text-align: center;
+      transition: all 0.2s ease;
+      cursor: pointer;
+    }
+
+    .forecast-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+      border-color: rgba(40, 167, 69, 0.26);
+    }
+
+    [data-theme="dark"] .forecast-card {
+      background: rgba(255, 255, 255, 0.06);
+      border-color: rgba(255, 255, 255, 0.1);
+    }
+
+    .forecast-date {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #2d3748;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    [data-theme="dark"] .forecast-date {
+      color: #f0f0f0;
+    }
+
+    .forecast-icon {
+      font-size: 2rem;
+      line-height: 1;
+    }
+
+    .forecast-temps {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      font-weight: 600;
+    }
+
+    .forecast-temp-max {
+      color: var(--tomato-700);
+    }
+
+    .forecast-temp-min {
+      color: #5a6f6a;
+    }
+
+    [data-theme="dark"] .forecast-temp-min {
+      color: #b0c4ba;
+    }
+
+    .forecast-desc {
+      font-size: 0.7rem;
+      color: #5a6f6a;
+      font-weight: 500;
+    }
+
+    [data-theme="dark"] .forecast-desc {
+      color: #b0c4ba;
+    }
+
+    .forecast-humidity {
+      font-size: 0.7rem;
+      color: #666;
+    }
+
   </style>
   {% block head %}{% endblock %}
 </head>
@@ -2212,7 +2289,7 @@
       </linearGradient>
     </defs>
   </svg>
-  
+
   <!-- Toast Notification Container -->
   <div id="toast-container" class="toast-container"></div>
 
@@ -2239,9 +2316,28 @@
         </svg>
         <span>Khu vực</span>
       </button>
+      <button class="weather-selector-btn" id="weather-forecast-btn" onclick="toggleForecastView()" title="Xem dự báo 5 ngày">
+        <svg style="width:14px;height:14px;" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V5h14v14zm-5-7l-2.79-3.02-4 5.1h11l-4.21-5.08z" />
+        </svg>
+        <span>Dự báo</span>
+      </button>
+    </div>
+
+    <!-- Forecast View Container (hidden by default) -->
+    <div id="forecast-container" style="display:none; margin-top:8px;">
+      <button class="weather-selector-btn" onclick="toggleForecastView()" style="width:100%; margin-bottom:8px; justify-content:center;">
+        <svg style="width:14px;height:14px; transform:scaleX(-1);" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z" />
+        </svg>
+        <span>Quay lại thời tiết</span>
+      </button>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; max-height:300px; overflow-y:auto;" id="forecast-list">
+        <div style="grid-column:1/-1; text-align:center; padding:10px; color:#666;">⏳ Đang tải dự báo...</div>
+      </div>
     </div>
   </div>
-  
+
   <!-- Single Line Header with Brand and Navigation -->
   <div class="site-header-wrapper">
     <div class="site-brand">
@@ -2277,7 +2373,7 @@
         </svg>
         <span>Wiki</span>
       </a>
-      
+
       <!-- Dropdown "More" Menu -->
       <div class="nav-dropdown">
         <button class="nav-dropdown-btn" onclick="toggleMoreMenu(event)">
@@ -2374,7 +2470,7 @@
           {% endif %}
         </div>
       </div>
-      
+
       <!-- Messenger cho Admin -->
       {% if session.get('user_id') and session.get('is_admin') %}
       <a href="{{ url_for('messenger') }}" class="nav-link" style="position: relative;">
@@ -2385,7 +2481,7 @@
         <span class="messenger-badge" id="messengerBadge" style="display:none; position: absolute; top: -5px; right: -5px; background: #f44336; color: white; border-radius: 10px; padding: 2px 6px; font-size: 0.7em; font-weight: 700; min-width: 18px; text-align: center;">0</span>
       </a>
       {% endif %}
-      
+
       <!-- Language Switcher -->
       <div class="language-switcher">
         <button onclick="toggleLanguageMenu(event)">
@@ -2412,7 +2508,7 @@
           </a>
         </div>
       </div>
-      
+
       {% if session.get('is_admin') %}
       <a href="{{ url_for('admin_feedback') }}" class="nav-link">
         <svg style="width:18px;height:18px;fill:currentColor;" viewBox="0 0 24 24">
@@ -2421,7 +2517,7 @@
         <span>Quản lý</span>
       </a>
       {% endif %}
-      
+
       {% if session.get('user_id') %}
       <!-- Notification Bell -->
       <div class="notification-bell" id="notificationBell" onclick="toggleNotifications(event)">
@@ -2429,7 +2525,7 @@
           <path d="M21,19V20H3V19L5,17V11C5,7.9 7.03,5.17 10,4.29C10,4.19 10,4.1 10,4A2,2 0 0,1 12,2A2,2 0 0,1 14,4C14,4.19 14,4.19 14,4.29C16.97,5.17 19,7.9 19,11V17L21,19M14,21A2,2 0 0,1 12,23A2,2 0 0,1 10,21" />
         </svg>
         <span class="notification-badge" id="notificationBadge" style="display:none;">0</span>
-        
+
         <!-- Notification Dropdown -->
         <div class="notification-dropdown" onclick="event.stopPropagation()">
           <div class="notification-header">
@@ -2443,7 +2539,7 @@
           </div>
         </div>
       </div>
-      
+
       <!-- User Menu Dropdown -->
       <div class="user-menu" id="userMenuContainer">
         <button class="user-menu-trigger" onclick="toggleUserMenu(event)">
@@ -2455,7 +2551,7 @@
             <path d="M7,10L12,15L17,10H7Z" />
           </svg>
         </button>
-        
+
         <div class="user-menu-dropdown">
           <div class="user-menu-header">
             <div class="user-menu-name">{{ session.get('user_name', 'Người dùng') }}</div>
@@ -2467,7 +2563,7 @@
             </div>
             {% endif %}
           </div>
-          
+
           <div class="user-menu-items">
             <a href="{{ url_for('profile') }}" class="user-menu-item">
               <svg viewBox="0 0 24 24">
@@ -2475,7 +2571,7 @@
               </svg>
               <span>Thông tin cá nhân</span>
             </a>
-            
+
             {% if not session.get('is_admin') %}
             <a href="{{ url_for('cart') }}" class="user-menu-item">
               <svg viewBox="0 0 24 24">
@@ -2483,7 +2579,7 @@
               </svg>
               <span>Giỏ hàng</span>
             </a>
-            
+
             <a href="{{ url_for('points_dashboard') }}" class="user-menu-item">
               <svg viewBox="0 0 24 24">
                 <path d="M12,17.27L18.18,21L16.54,13.97L22,9.24L14.81,8.62L12,2L9.19,8.62L2,9.24L7.45,13.97L5.82,21L12,17.27Z" />
@@ -2491,38 +2587,59 @@
               <span>💎 Điểm thưởng</span>
             </a>
             {% endif %}
-            
+
             {% if session.get('is_admin') %}
             <div class="user-menu-divider"></div>
-            
+
             <a href="{{ url_for('admin_stats') }}" class="user-menu-item">
               <svg viewBox="0 0 24 24">
                 <path d="M16,11.78L20.24,4.45L21.97,5.45L16.74,14.5L10.23,10.75L5.46,19H22V21H2V3H4V17.54L9.5,8L16,11.78Z" />
               </svg>
               <span>📊 Thống kê</span>
             </a>
-            
+
+            <a href="{{ url_for('admin_users') }}" class="user-menu-item">
+              <svg viewBox="0 0 24 24">
+                <path d="M16,13C15.3,13 14.65,13.18 14.08,13.5C13.47,12.56 12.4,12 11.2,12C9.33,12 7.8,13.34 7.8,15C7.8,15.35 7.87,15.69 8,16H4V14C4,12.67 6.67,12 8,12C9.33,12 12,12.67 12,14V15H12.2C12.2,13.34 13.73,12 15.6,12C17.47,12 19,13.34 19,15V16H16.4C16.27,15.69 16.2,15.35 16.2,15C16.2,14.45 16.13,13.93 16,13M8,10C6.9,10 6,9.1 6,8C6,6.9 6.9,6 8,6C9.1,6 10,6.9 10,8C10,9.1 9.1,10 8,10M15.6,10C14.5,10 13.6,9.1 13.6,8C13.6,6.9 14.5,6 15.6,6C16.7,6 17.6,6.9 17.6,8C17.6,9.1 16.7,10 15.6,10Z" />
+              </svg>
+              <span>👥 Tài khoản khách hàng</span>
+            </a>
+
+            <a href="{{ url_for('admin_reports') }}" class="user-menu-item">
+              <svg viewBox="0 0 24 24">
+                <path d="M12 2L14.6 8.3L21.5 8.9L16.2 13.4L17.8 20.1L12 16.5L6.2 20.1L7.8 13.4L2.5 8.9L9.4 8.3L12 2Z" />
+              </svg>
+              <span>⚑ Báo cáo bài viết</span>
+            </a>
+
             <a href="{{ url_for('admin_orders') }}" class="user-menu-item">
               <svg viewBox="0 0 24 24">
                 <path d="M17 18C15.89 18 15 18.89 15 20C15 21.1 15.9 22 17 22C18.1 22 19 21.11 19 20C19 18.9 18.1 18 17 18M1 2H4.27L5.21 4H20C20.55 4 21 4.45 21 5C21 5.17 20.95 5.34 20.88 5.5L17.3 11.97C16.96 12.58 16.3 13 15.55 13H8.1L7.2 14.63L7.17 14.75C7.17 14.89 7.28 15 7.42 15H19V17H7C5.89 17 5 16.1 5 15C5 14.65 5.09 14.32 5.24 14.04L6.6 11.59L3 4H1V2M7 18C5.89 18 5 18.89 5 20C5 21.1 5.9 22 7 22C8.1 22 9 21.11 9 20C9 18.9 8.1 18 7 18M16 11L18.78 6H6.14L8.5 11H16Z" />
               </svg>
               <span>📦 Đơn hàng</span>
             </a>
-            
+
             <a href="{{ url_for('admin_products') }}" class="user-menu-item">
               <svg viewBox="0 0 24 24">
                 <path d="M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M13,7H11V11H7V13H11V17H13V13H17V11H13V7Z" />
               </svg>
               <span>🛍️ Sản phẩm</span>
             </a>
-            
+
+            <a href="{{ url_for('admin_product_questions') }}" class="user-menu-item">
+              <svg viewBox="0 0 24 24">
+                <path d="M12 3C6.48 3 2 6.58 2 11C2 13.04 2.94 14.9 4.5 16.28C4.45 17.73 4.05 19.1 3 21C5.1 20.75 6.95 19.95 8.22 18.92C9.38 19.28 10.65 19.5 12 19.5C17.52 19.5 22 15.92 22 11.5C22 6.58 17.52 3 12 3M11 7H13V9H11V7M11 10H13V15H11V10Z" />
+              </svg>
+              <span>❓ Q&A sản phẩm</span>
+            </a>
+
             <a href="{{ url_for('admin_wiki') }}" class="user-menu-item">
               <svg viewBox="0 0 24 24">
                 <path d="M21,5C19.89,4.65 18.67,4.5 17.5,4.5C15.55,4.5 13.45,4.9 12,6C10.55,4.9 8.45,4.5 6.5,4.5C4.55,4.5 2.45,4.9 1,6V20.65C1,20.9 1.25,21.15 1.5,21.15C1.6,21.15 1.65,21.1 1.75,21.1C3.1,20.45 5.05,20 6.5,20C8.45,20 10.55,20.4 12,21.5C13.35,20.65 15.8,20 17.5,20C19.15,20 20.85,20.3 22.25,21.05C22.35,21.1 22.4,21.1 22.5,21.1C22.75,21.1 23,20.85 23,20.6V6C22.4,5.55 21.75,5.25 21,5M21,18.5C19.9,18.15 18.7,18 17.5,18C15.8,18 13.35,18.65 12,19.5V8C13.35,7.15 15.8,6.5 17.5,6.5C18.7,6.5 19.9,6.65 21,7V18.5Z" />
               </svg>
               <span>📚 Quản lý Wiki</span>
             </a>
-            
+
             <a href="{{ url_for('admin_feedback') }}" class="user-menu-item">
               <svg viewBox="0 0 24 24">
                 <path d="M20,2H4A2,2 0 0,0 2,4V22L6,18H20A2,2 0 0,0 22,16V4C22,2.89 21.1,2 20,2Z" />
@@ -2530,9 +2647,9 @@
               <span>💬 Feedback</span>
             </a>
             {% endif %}
-            
+
             <div class="user-menu-divider"></div>
-            
+
             <a href="{{ url_for('logout') }}" class="user-menu-item">
               <svg viewBox="0 0 24 24">
                 <path d="M16,17V14H9V10H16V7L21,12L16,17M14,2A2,2 0 0,1 16,4V6H14V4H5V20H14V18H16V20A2,2 0 0,1 14,22H5A2,2 0 0,1 3,20V4A2,2 0 0,1 5,2H14Z" />
@@ -2582,7 +2699,7 @@
     </div>
   </div>
   {% endif %}
-  
+
   <div class="container">
 
     {% block content %}{% endblock %}
@@ -2591,7 +2708,7 @@
       &copy; 2025 Tomato AI | Dự án thử nghiệm. <br><i>Bản quyền thuộc về Nguyễn Thành Trung &amp; Võ Công Đoàn</i>
     </footer>
   </div>
-  
+
   <!-- Support Chat Button (Floating) - CHỈ cho user thường, KHÔNG cho admin -->
   {% if session.get('user_id') and not session.get('is_admin') %}
   <a href="{{ url_for('messenger') }}" class="support-chat-btn" id="supportChatBtn" title="Chat">
@@ -2602,7 +2719,7 @@
     <span class="support-chat-badge" id="supportChatBadge">0</span>
   </a>
   {% endif %}
-  
+
   <!-- Dark Mode Toggle Button -->
   <button class="theme-toggle" id="theme-toggle" aria-label="Toggle dark mode">
     <svg id="theme-icon-sun" style="display: none;" viewBox="0 0 24 24" fill="currentColor">
@@ -2612,7 +2729,7 @@
       <path d="M17.75,4.09L15.22,6.03L16.13,9.09L13.5,7.28L10.87,9.09L11.78,6.03L9.25,4.09L12.44,4L13.5,1L14.56,4L17.75,4.09M21.25,11L19.61,12.25L20.2,14.23L18.5,13.06L16.8,14.23L17.39,12.25L15.75,11L17.81,10.95L18.5,9L19.19,10.95L21.25,11M18.97,15.95C19.8,15.87 20.69,17.05 20.16,17.8C19.84,18.25 19.5,18.67 19.08,19.07C15.17,23 8.84,23 4.94,19.07C1.03,15.17 1.03,8.83 4.94,4.93C5.34,4.53 5.76,4.17 6.21,3.85C6.96,3.32 8.14,4.21 8.06,5.04C7.79,7.9 8.75,10.87 10.95,13.06C13.14,15.26 16.1,16.22 18.97,15.95M17.33,17.97C14.5,17.81 11.7,16.64 9.53,14.5C7.36,12.31 6.2,9.5 6.04,6.68C3.23,9.82 3.34,14.64 6.35,17.66C9.37,20.67 14.19,20.78 17.33,17.97Z" />
     </svg>
   </button>
-  
+
   <script>
     // User Menu Dropdown
     function toggleUserMenu(event) {
@@ -2622,7 +2739,7 @@
         container.classList.toggle('active');
       }
     }
-    
+
     // Language Menu Toggle
     function toggleLanguageMenu(event) {
       event.stopPropagation();
@@ -2631,7 +2748,7 @@
         menu.classList.toggle('show');
       }
     }
-    
+
     // More Menu Toggle
     function toggleMoreMenu(event) {
       event.stopPropagation();
@@ -2640,14 +2757,14 @@
         menu.classList.toggle('show');
       }
     }
-    
+
     // Close user menu, language menu, and more menu when clicking outside
     document.addEventListener('click', function(event) {
       const container = document.getElementById('userMenuContainer');
       if (container && !container.contains(event.target)) {
         container.classList.remove('active');
       }
-      
+
       // Close language menu
       const langMenus = document.querySelectorAll('.language-menu');
       langMenus.forEach(menu => {
@@ -2656,7 +2773,7 @@
           menu.classList.remove('show');
         }
       });
-      
+
       // Close more menu
       const moreMenu = document.getElementById('moreMenu');
       const moreDropdown = document.querySelector('.nav-dropdown');
@@ -2664,7 +2781,7 @@
         moreMenu.classList.remove('show');
       }
     });
-    
+
     function updateHeaderDateTime() {
       const dateEl = document.getElementById('header-date');
       const clockEl = document.getElementById('header-clock');
@@ -2722,6 +2839,23 @@
       '50d': '🌫️', '50n': '🌫️'
     };
 
+    function showWeatherDiseaseAlert(cityName, risk) {
+      if (!risk || risk.risk_level !== 'high') return;
+
+      const alertKey = `weather-risk-alert:${cityName}:${new Date().toISOString().slice(0, 10)}`;
+      if (sessionStorage.getItem(alertKey)) return;
+      sessionStorage.setItem(alertKey, 'shown');
+
+      const message = risk.recommendations && risk.recommendations[0]
+        ? risk.recommendations[0]
+        : 'Điều kiện thời tiết hiện tại có thể làm tăng nguy cơ bệnh cho cây.';
+      setTimeout(() => {
+        if (window.ToastManager && window.ToastManager.show) {
+          window.ToastManager.show(`⚠️ ${cityName}: ${message}`, 'warning');
+        }
+      }, 150);
+    }
+
     async function loadMultipleWeatherWidget() {
       const carousel = document.getElementById('header-weather-carousel');
       if (!carousel) return;
@@ -2741,18 +2875,55 @@
         }
 
         carousel.innerHTML = '';
-        
+
         // Map returned data back to Vietnamese names
         data.weather_list.forEach((w, idx) => {
           if (w.success === false) return;
-          
+
           const vietnamCityName = cityList[idx] || w.city;
           const icon = ICON_MAP[w.icon] || '🌤️';
           const temp = Math.round(w.temperature);
           const desc = w.description || 'thời tiết';
           const humidity = Math.round(w.humidity) || '--';
           const wind = Math.round(w.wind_speed * 10) / 10 || '--';
-          
+
+          showWeatherDiseaseAlert(vietnamCityName, w.disease_risk);
+
+          // Disease risk display
+          let riskHTML = '';
+          if (w.disease_risk) {
+            const risk = w.disease_risk;
+            const riskLevel = risk.risk_level.toLowerCase();
+            let riskColor = '#4CAF50'; // green - low
+            let riskBgColor = 'rgba(76, 175, 80, 0.1)';
+            let riskEmoji = '✅';
+
+            if (riskLevel === 'medium') {
+              riskColor = '#FFC107';
+              riskBgColor = 'rgba(255, 193, 7, 0.1)';
+              riskEmoji = '⚠️';
+            } else if (riskLevel === 'high') {
+              riskColor = '#F44336';
+              riskBgColor = 'rgba(244, 67, 54, 0.1)';
+              riskEmoji = '🚨';
+            }
+
+            const recommendationsText = risk.recommendations ? risk.recommendations.join('\n') : '';
+            const tooltipText = `Rủi ro: ${risk.risk_text}\\n\\n${recommendationsText}`.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+            riskHTML = `
+              <div class="disease-risk-badge" style="background-color:${riskBgColor}; border-left:3px solid ${riskColor}; padding:6px 8px; border-radius:4px; font-size:0.75rem; margin-top:4px;" title="${tooltipText}">
+                <div style="display:flex; align-items:center; gap:4px; color:${riskColor}; font-weight:600;">
+                  <span>${riskEmoji}</span>
+                  <span>Bệnh: ${risk.risk_text}</span>
+                </div>
+                <div style="font-size:0.7rem; color:#666; margin-top:2px; line-height:1.3;">
+                  ${risk.recommendations ? risk.recommendations.slice(0, 2).map(r => `• ${r}`).join('<br>') : 'Không có khuyến nghị'}
+                </div>
+              </div>
+            `;
+          }
+
           const item = document.createElement('li');
           item.className = 'weather-carousel-item';
           item.innerHTML = `
@@ -2767,13 +2938,14 @@
               <div style="display:flex; justify-content:space-between; gap:8px; font-size:0.85rem;">
                 <div><strong>${temp}°C</strong></div>
                 <div style="color:#666;">💧 ${humidity}%</div>
-                <div style="color:#666;">💨 ${wind}m/s</div>
+                <div style="color:#666;">💨 ${wind}km/h</div>
               </div>
+              ${riskHTML}
             </div>
           `;
           carousel.appendChild(item);
         });
-        
+
         if (carousel.children.length === 0) {
           carousel.innerHTML = '<li class="weather-carousel-item"><div style="padding:10px; text-align:center; color:#999;">Không có dữ liệu thời tiết</div></li>';
         }
@@ -2783,18 +2955,85 @@
       }
     }
 
+    async function loadForecastWidget() {
+      const forecastList = document.getElementById('forecast-list');
+      if (!forecastList) return;
+
+      const savedCities = localStorage.getItem('weather-cities') || DEFAULT_CITIES;
+      const cityList = savedCities.split(',').map(c => c.trim());
+      const firstCity = cityList[0];
+      const apiCity = CITY_MAPPING[firstCity] || firstCity;
+
+      forecastList.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:10px; color:#666;">⏳ Đang tải dự báo...</div>';
+
+      try {
+        const response = await fetch(`/api/weather/forecast?city=${encodeURIComponent(apiCity)}&days=5`);
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+          throw new Error(data.error || 'Không thể lấy dự báo');
+        }
+
+        forecastList.innerHTML = '';
+        data.forecast.forecasts.forEach(f => {
+          const icon = ICON_MAP[f.icon] || '🌤️';
+          const date = new Date(f.date).toLocaleDateString('vi-VN', { weekday: 'short', month: 'short', day: 'numeric' });
+          const tempMax = Math.round(f.temp_max);
+          const tempMin = Math.round(f.temp_min);
+          const humidity = Math.round(f.humidity_avg);
+
+          const card = document.createElement('div');
+          card.className = 'forecast-card';
+          card.innerHTML = `
+            <div class="forecast-date">${date}</div>
+            <div class="forecast-icon">${icon}</div>
+            <div class="forecast-temps">
+              <span class="forecast-temp-max">${tempMax}°</span>
+              <span style="color:#999;">/</span>
+              <span class="forecast-temp-min">${tempMin}°</span>
+            </div>
+            <div class="forecast-desc">${f.description}</div>
+            <div class="forecast-humidity">💧 ${humidity}%</div>
+          `;
+          forecastList.appendChild(card);
+        });
+      } catch (error) {
+        console.error('Forecast error:', error);
+        forecastList.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:10px; color:#d32f2f;">❌ Lỗi tải dự báo</div>';
+      }
+    }
+
+    function toggleForecastView() {
+      const carousel = document.getElementById('weather-carousel-container');
+      const forecast = document.getElementById('forecast-container');
+      const forecastBtn = document.getElementById('weather-forecast-btn');
+
+      if (!forecast.style.display || forecast.style.display === 'none') {
+        carousel.style.display = 'none';
+        forecast.style.display = 'block';
+        forecastBtn.style.background = 'rgba(40, 167, 69, 0.1)';
+        forecastBtn.style.borderColor = 'rgba(40, 167, 69, 0.4)';
+        loadForecastWidget();
+      } else {
+        carousel.style.display = 'block';
+        forecast.style.display = 'none';
+        forecastBtn.style.background = '';
+        forecastBtn.style.borderColor = '';
+      }
+    }
+
     function showWeatherSelector() {
       const cities = Object.keys(CITY_MAPPING);
-      
+
       const currentCities = (localStorage.getItem('weather-cities') || DEFAULT_CITIES)
         .split(',')
         .map(c => c.trim());
-      
+
       let html = '<div style="padding:16px; max-height:450px; overflow-y:auto;">';
       html += '<h3 style="margin:0 0 4px 0; font-size:0.95rem; font-weight:600; color:var(--tomato-700);">🌍 Chọn khu vực</h3>';
       html += '<p style="margin:0 0 12px 0; font-size:0.8rem; color:#666;">Chọn các tỉnh thành để theo dõi thời tiết</p>';
       html += '<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; max-height:300px; overflow-y:auto;">';
-      
+
       cities.forEach(city => {
         const isSelected = currentCities.includes(city);
         html += `
@@ -2804,43 +3043,44 @@
           </label>
         `;
       });
-      
+
       html += '</div>';
-      html += '<div style="margin-top:12px; display:flex; gap:8px;">';
-      html += '<button id="weather-save-btn" class="btn" style="flex:1; padding:10px; border-radius:8px; border:1px solid var(--tomato-500); background:var(--tomato-500); color:white; font-weight:600; cursor:pointer; transition:all 0.2s;">✅ Lưu</button>';
-      html += '<button id="weather-cancel-btn" class="btn" style="flex:1; padding:10px; border-radius:8px; border:1px solid #ddd; background:white; color:#333; font-weight:600; cursor:pointer; transition:all 0.2s;">Hủy</button>';
+      html += '<div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">';
+      html += '<button id="weather-save-btn" class="btn" style="flex:1; min-width:100px; padding:10px; border-radius:8px; border:1px solid var(--tomato-500); background:var(--tomato-500); color:white; font-weight:600; cursor:pointer; transition:all 0.2s;">✅ Lưu</button>';
+      html += '<button id="weather-cancel-btn" class="btn" style="flex:1; min-width:100px; padding:10px; border-radius:8px; border:1px solid #ddd; background:white; color:#333; font-weight:600; cursor:pointer; transition:all 0.2s;">Hủy</button>';
+      html += '<button id="weather-reset-location-btn" class="btn" style="flex:1; min-width:100px; padding:10px; border-radius:8px; border:1px solid #999; background:#f0f0f0; color:#666; font-weight:600; cursor:pointer; transition:all 0.2s; font-size:0.8rem;">🔄 Đặt lại vị trí</button>';
       html += '</div>';
       html += '</div>';
-      
+
       const modal = document.createElement('div');
       modal.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,0.3); display:flex; align-items:center; justify-content:center; z-index:9999;';
       modal.innerHTML = `<div style="background:white; border-radius:12px; width:90%; max-width:400px; box-shadow:0 8px 24px rgba(0,0,0,0.15);">${html}</div>`;
-      
+
       // Backdrop click closes modal
       modal.addEventListener('click', (e) => {
         if (e.target === modal) modal.remove();
       });
-      
+
       document.body.appendChild(modal);
-      
+
       // Get button references from the modal that's now in the DOM
       const saveBtn = modal.querySelector('#weather-save-btn');
       const cancelBtn = modal.querySelector('#weather-cancel-btn');
-      
+
       // Cancel button handler
       if (cancelBtn) {
         cancelBtn.addEventListener('click', () => {
           modal.remove();
         });
       }
-      
+
       // Save button handler
       if (saveBtn) {
         saveBtn.addEventListener('click', () => {
           const selected = Array.from(modal.querySelectorAll('.weather-city-checkbox:checked'))
             .map(cb => cb.value)
             .join(',');
-          
+
           if (selected) {
             localStorage.setItem('weather-cities', selected);
             loadMultipleWeatherWidget();
@@ -2860,7 +3100,84 @@
         });
       }
 
+      // Reset location button handler
+      const resetBtn = modal.querySelector('#weather-reset-location-btn');
+      if (resetBtn) {
+        resetBtn.addEventListener('click', () => {
+          localStorage.removeItem('user-location-city');
+          localStorage.removeItem('user-location-coords');
+          localStorage.removeItem('geolocation-disabled');
+          modal.remove();
+          setTimeout(() => {
+            if (window.ToastManager && window.ToastManager.show) {
+              window.ToastManager.show('Đã xóa vị trí. Tải lại để lấy vị trí mới', 'info');
+            }
+          }, 100);
+        });
+      }
+
     }
+
+    // Auto Geolocation - Request user location on page load
+    async function requestUserGeolocation() {
+      // Only request if user hasn't disabled it and hasn't stored a location yet
+      const geolocationDisabled = localStorage.getItem('geolocation-disabled');
+      const userLocationCity = localStorage.getItem('user-location-city');
+
+      if (geolocationDisabled || userLocationCity) {
+        return; // User already opted out or has location saved
+      }
+
+      if ('geolocation' in navigator) {
+        navigator.geolocation.getCurrentPosition(
+          async (position) => {
+            try {
+              const { latitude, longitude } = position.coords;
+
+              // Call backend to get city name from coordinates
+              const response = await fetch(`/api/weather/location?lat=${latitude}&lon=${longitude}`);
+              const data = await response.json();
+
+              if (data.success && data.city) {
+                // Save user's location
+                localStorage.setItem('user-location-city', data.city);
+                localStorage.setItem('user-location-coords', JSON.stringify({ lat: latitude, lon: longitude }));
+
+                // Add user's location to the beginning of weather cities list
+                const savedCities = localStorage.getItem('weather-cities') || DEFAULT_CITIES;
+                const cityList = savedCities.split(',').map(c => c.trim());
+
+                // Add user location if not already in list
+                if (!cityList.includes(data.city)) {
+                  cityList.unshift(data.city); // Add at beginning
+                  localStorage.setItem('weather-cities', cityList.join(','));
+                }
+
+                // Reload weather widget to show new location
+                loadMultipleWeatherWidget();
+              }
+            } catch (error) {
+              console.error('Error getting city from location:', error);
+            }
+          },
+          (error) => {
+            // User denied permission or error occurred
+            if (error.code === error.PERMISSION_DENIED) {
+              localStorage.setItem('geolocation-disabled', 'true');
+            }
+            console.log('Geolocation error:', error.message);
+          },
+          {
+            enableHighAccuracy: false,
+            timeout: 5000,
+            maximumAge: 3600000 // Cache location for 1 hour
+          }
+        );
+      }
+    }
+
+    // Request geolocation when page loads
+    requestUserGeolocation();
 
     loadMultipleWeatherWidget();
     setInterval(loadMultipleWeatherWidget, 600000); // Refresh every 10 minutes
@@ -2871,14 +3188,14 @@
       const sunIcon = document.getElementById('theme-icon-sun');
       const moonIcon = document.getElementById('theme-icon-moon');
       const htmlElement = document.documentElement;
-      
+
       // Load saved theme or default to light
       const savedTheme = localStorage.getItem('theme') || 'light';
-      
+
       function setTheme(theme) {
         htmlElement.setAttribute('data-theme', theme);
         localStorage.setItem('theme', theme);
-        
+
         if (theme === 'dark') {
           sunIcon.style.display = 'block';
           moonIcon.style.display = 'none';
@@ -2887,16 +3204,16 @@
           moonIcon.style.display = 'block';
         }
       }
-      
+
       // Set initial theme
       setTheme(savedTheme);
-      
+
       // Toggle theme on button click
       themeToggle.addEventListener('click', () => {
         const currentTheme = htmlElement.getAttribute('data-theme');
         const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
         setTheme(newTheme);
-        
+
         // Show toast notification
         setTimeout(() => {
           if (window.ToastManager && window.ToastManager.show) {
@@ -2905,11 +3222,11 @@
         }, 100);
       });
     })();
-    
+
     // Toast Notification System
     const ToastManager = {
       container: null,
-      
+
       init() {
         this.container = document.getElementById('toast-container');
         // Convert Flask flash messages to toasts
@@ -2921,7 +3238,7 @@
           {% endif %}
         {% endwith %}
       },
-      
+
       show(message, type = 'info', duration = 5000) {
         const icons = {
           success: '✅',
@@ -2929,14 +3246,14 @@
           warning: '⚠️',
           info: 'ℹ️'
         };
-        
+
         const titles = {
           success: 'Thành công',
           error: 'Lỗi',
           warning: 'Cảnh báo',
           info: 'Thông báo'
         };
-        
+
         const toast = document.createElement('div');
         toast.className = `toast toast-${type}`;
         toast.innerHTML = `
@@ -2948,24 +3265,24 @@
           <button class="toast-close" onclick="ToastManager.remove(this.parentElement)">&times;</button>
           ${duration > 0 ? '<div class="toast-progress" style="color: ' + this.getColor(type) + '"></div>' : ''}
         `;
-        
+
         this.container.appendChild(toast);
-        
+
         // Auto remove after duration
         if (duration > 0) {
           setTimeout(() => this.remove(toast), duration);
         }
-        
+
         // Click to dismiss
         toast.addEventListener('click', (e) => {
           if (e.target !== toast.querySelector('.toast-close')) {
             this.remove(toast);
           }
         });
-        
+
         return toast;
       },
-      
+
       getColor(type) {
         const colors = {
           success: '#4CAF50',
@@ -2975,7 +3292,7 @@
         };
         return colors[type] || colors.info;
       },
-      
+
       remove(toast) {
         toast.classList.add('removing');
         setTimeout(() => {
@@ -2984,43 +3301,43 @@
           }
         }, 300);
       },
-      
+
       success(message, duration = 5000) {
         return this.show(message, 'success', duration);
       },
-      
+
       error(message, duration = 7000) {
         return this.show(message, 'error', duration);
       },
-      
+
       warning(message, duration = 6000) {
         return this.show(message, 'warning', duration);
       },
-      
+
       info(message, duration = 5000) {
         return this.show(message, 'info', duration);
       }
     };
-    
+
     // Initialize on page load
     document.addEventListener('DOMContentLoaded', () => {
       ToastManager.init();
     });
-    
+
     // Make it globally accessible
     window.toast = ToastManager;
-    
+
     // ==================== Notification System ====================
     {% if session.get('user_id') %}
     const NotificationManager = {
       notifications: [],
       unreadCount: 0,
-      
+
       async fetchNotifications() {
         try {
           const response = await fetch('/api/notifications');
           const data = await response.json();
-          
+
           if (data.ok) {
             this.notifications = data.notifications;
             this.unreadCount = data.unread_count;
@@ -3031,7 +3348,7 @@
           console.error('Error fetching notifications:', error);
         }
       },
-      
+
       updateBadge() {
         const badge = document.getElementById('notificationBadge');
         if (this.unreadCount > 0) {
@@ -3041,22 +3358,22 @@
           badge.style.display = 'none';
         }
       },
-      
+
       renderNotifications() {
         const listEl = document.getElementById('notificationList');
-        
+
         if (this.notifications.length === 0) {
           listEl.innerHTML = '<div class="notification-empty"><p>Chưa có thông báo nào</p></div>';
           return;
         }
-        
+
         listEl.innerHTML = this.notifications.map(notif => {
           const time = this.formatTime(notif.timestamp);
           const unreadClass = notif.read ? '' : 'unread';
           const icon = this.getIcon(notif.type);
-          
+
           return `
-            <div class="notification-item ${unreadClass}" 
+            <div class="notification-item ${unreadClass}"
                  onclick="handleNotificationClick('${notif.id}', '${notif.link || '#'}')">
               <div class="notification-item-title">${icon} ${notif.title}</div>
               <div class="notification-item-message">${notif.message}</div>
@@ -3065,7 +3382,7 @@
           `;
         }).join('');
       },
-      
+
       getIcon(type) {
         const icons = {
           success: '✅',
@@ -3075,26 +3392,26 @@
         };
         return icons[type] || 'ℹ️';
       },
-      
+
       formatTime(timestamp) {
         const date = new Date(timestamp);
         const now = new Date();
         const diff = Math.floor((now - date) / 1000); // seconds
-        
+
         if (diff < 60) return 'Vừa xong';
         if (diff < 3600) return `${Math.floor(diff / 60)} phút trước`;
         if (diff < 86400) return `${Math.floor(diff / 3600)} giờ trước`;
         if (diff < 604800) return `${Math.floor(diff / 86400)} ngày trước`;
-        
+
         return date.toLocaleDateString('vi-VN');
       },
-      
+
       async markAsRead(notificationId) {
         try {
           await fetch(`/api/notifications/${notificationId}/read`, {
             method: 'POST'
           });
-          
+
           // Update local state
           const notif = this.notifications.find(n => n.id === notificationId);
           if (notif && !notif.read) {
@@ -3107,19 +3424,19 @@
           console.error('Error marking notification as read:', error);
         }
       },
-      
+
       async markAllAsRead() {
         try {
           await fetch('/api/notifications/read_all', {
             method: 'POST'
           });
-          
+
           // Update local state
           this.notifications.forEach(n => n.read = true);
           this.unreadCount = 0;
           this.updateBadge();
           this.renderNotifications();
-          
+
           toast.success('Đã đánh dấu tất cả thông báo là đã đọc');
         } catch (error) {
           console.error('Error marking all as read:', error);
@@ -3127,18 +3444,18 @@
         }
       }
     };
-    
+
     // Toggle notification dropdown
     function toggleNotifications(event) {
       event.stopPropagation();
       const bell = document.getElementById('notificationBell');
       const isActive = bell.classList.contains('active');
-      
+
       // Close other menus
       document.querySelectorAll('.user-menu').forEach(menu => {
         menu.classList.remove('active');
       });
-      
+
       if (!isActive) {
         bell.classList.add('active');
         NotificationManager.fetchNotifications();
@@ -3146,25 +3463,25 @@
         bell.classList.remove('active');
       }
     }
-    
+
     // Handle notification click
     async function handleNotificationClick(notificationId, link) {
       await NotificationManager.markAsRead(notificationId);
-      
+
       if (link && link !== '#') {
         window.location.href = link;
       }
     }
-    
+
     // Mark all notifications as read
     function markAllNotificationsRead() {
       NotificationManager.markAllAsRead();
     }
-    
+
     // Initial load and periodic refresh
     document.addEventListener('DOMContentLoaded', () => {
       NotificationManager.fetchNotifications();
-      
+
       // Refresh every 2 minutes
       setInterval(() => {
         if (!document.getElementById('notificationBell').classList.contains('active')) {
@@ -3172,7 +3489,7 @@
         }
       }, 120000);
     });
-    
+
     // Close notification dropdown when clicking outside
     document.addEventListener('click', (event) => {
       const bell = document.getElementById('notificationBell');
@@ -3180,13 +3497,13 @@
         bell.classList.remove('active');
       }
     });
-    
+
     // Messenger unread count
     async function updateMessengerBadge() {
       try {
         const response = await fetch('/api/messenger/unread_count');
         const data = await response.json();
-        
+
         if (data.ok) {
           const badge = document.getElementById('messengerBadge');
           if (badge) {
@@ -3202,31 +3519,31 @@
         console.error('Error fetching messenger unread count:', error);
       }
     }
-    
+
     // Update messenger badge on page load and periodically
     document.addEventListener('DOMContentLoaded', () => {
       const messengerBadge = document.getElementById('messengerBadge');
       const supportChatBadge = document.getElementById('supportChatBadge');
-      
+
       if (messengerBadge) {
         updateMessengerBadge();
         // Refresh every 30 seconds
         setInterval(updateMessengerBadge, 30000);
       }
-      
+
       if (supportChatBadge) {
         updateSupportChatBadge();
         // Refresh every 30 seconds
         setInterval(updateSupportChatBadge, 30000);
       }
     });
-    
+
     // Update support chat badge (for non-admin users)
     async function updateSupportChatBadge() {
       try {
         const response = await fetch('/api/messenger/unread_count');
         const data = await response.json();
-        
+
         if (data.ok) {
           const badge = document.getElementById('supportChatBadge');
           if (badge) {
@@ -3242,7 +3559,7 @@
         console.error('Error fetching support chat unread count:', error);
       }
     }
-    
+
     // Support Chat Button - Direct contact admin
     const supportBtn = document.getElementById('supportChatBtn');
     if (supportBtn) {
@@ -3250,14 +3567,14 @@
         // Only intercept if not on messenger page
         if (!window.location.pathname.includes('/messenger')) {
           e.preventDefault();
-          
+
           try {
             const response = await fetch('/api/messenger/contact_admin', {
               method: 'POST'
             });
-            
+
             const data = await response.json();
-            
+
             if (data.ok) {
               // Redirect to messenger with conversation ID
               window.location.href = '/messenger';
@@ -3285,17 +3602,17 @@
           if (qbar) qbar.style.display = 'none';
           return;
         }
-        
+
         const data = await res.json();
         if (!data.ok) {
           console.warn('Statistics fetch returned ok: false');
           return;
         }
-        
+
         const stats = data.statistics || {};
         const checkin = stats.checkin || {};
         const daily_quests = data.daily_quests || [];
-        
+
         // Update Check-in
         const cbtn = document.getElementById('qab-checkin-btn');
         const cdesc = document.getElementById('qab-checkin-desc');
@@ -3306,7 +3623,7 @@
           if (cdesc) cdesc.textContent = `✅ Đã điểm danh hôm nay`;
           if (cbtn) cbtn.style.display = 'none';
         }
-        
+
         // Update Quests
         const comp = daily_quests.filter(q => q.completed).length;
         const tot = daily_quests.length;
@@ -3346,7 +3663,7 @@
       loadQuickAccessBar();
     }
   </script>
-  
+
   {% block scripts %}{% endblock %}
 </body>
 </html>

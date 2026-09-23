@@ -31,7 +31,7 @@ import tensorflow as tf
 import shutil
 from PIL import Image
 from utils import (
-    compute_hist, 
+    compute_hist,
     compute_embedding as _compute_embedding,
     calculate_severity_from_prediction,
     assess_disease_severity,
@@ -54,7 +54,7 @@ except ImportError:
     gTTS = None
 from payment import VNPayPayment, MoMoPayment, get_client_ip
 from notifications import (
-    init_email_service, 
+    init_email_service,
     send_order_confirmation_email,
     send_payment_success_email,
     send_payment_failed_email,
@@ -79,7 +79,7 @@ if GEMINI_API_KEY:
         # Security: Chỉ hiển thị 8 ký tự đầu của API key
         masked_key = f"{GEMINI_API_KEY[:8]}***{GEMINI_API_KEY[-4:]}" if len(GEMINI_API_KEY) > 12 else "***"
         print(f"[OK] Gemini API key configured: {masked_key}")
-        
+
         # Khởi tạo model - không test ngay để tránh waste quota
         # Thử các model theo thứ tự: model miễn phí ổn định nhất trước
         model_names = [
@@ -87,13 +87,13 @@ if GEMINI_API_KEY:
             'models/gemini-2.5-flash',          # Model ổn định, miễn phí
             'models/gemini-2.0-flash',          # Backup ổn định
         ]
-        
+
         # Khởi tạo model đầu tiên, sẽ test khi user gửi câu hỏi thật
         GEMINI_MODEL = genai.GenerativeModel(model_names[0])
         LAST_WORKING_MODEL = model_names[0]
         print(f"[OK] Gemini model initialized: {model_names[0]}")
         print(f"[OK] Chatbot ready to answer questions")
-        
+
     except Exception as e:
         print(f"[ERROR] Failed to configure Gemini API: {e}")
         GEMINI_MODEL = None
@@ -127,14 +127,14 @@ def setup_logging(app):
     # Tạo thư mục logs ở root project (web_tomato/logs) thay vì tomato/logs
     log_dir = Path(__file__).resolve().parent.parent / 'logs'
     log_dir.mkdir(exist_ok=True)
-    
+
     # Đặt logging level từ biến môi trường hoặc mặc định INFO
     log_level = os.environ.get('LOG_LEVEL', 'INFO').upper()
     app.logger.setLevel(getattr(logging, log_level, logging.INFO))
-    
+
     # Xóa các handlers mặc định
     app.logger.handlers.clear()
-    
+
     # Console handler với output cho development
     # UTF-8 encoding đã được set ở đầu file cho Windows
     console_handler = logging.StreamHandler(sys.stdout)
@@ -145,7 +145,7 @@ def setup_logging(app):
     )
     console_handler.setFormatter(console_formatter)
     app.logger.addHandler(console_handler)
-    
+
     # File handler với rotation cho tất cả logs
     file_handler = RotatingFileHandler(
         log_dir / 'app.log',
@@ -160,7 +160,7 @@ def setup_logging(app):
     )
     file_handler.setFormatter(file_formatter)
     app.logger.addHandler(file_handler)
-    
+
     # File log riêng cho errors
     error_handler = RotatingFileHandler(
         log_dir / 'error.log',
@@ -171,7 +171,7 @@ def setup_logging(app):
     error_handler.setLevel(logging.ERROR)
     error_handler.setFormatter(file_formatter)
     app.logger.addHandler(error_handler)
-    
+
     # Log các exceptions không được bắt
     def handle_exception(exc_type, exc_value, exc_traceback):
         if issubclass(exc_type, KeyboardInterrupt):
@@ -181,9 +181,9 @@ def setup_logging(app):
             "Uncaught exception",
             exc_info=(exc_type, exc_value, exc_traceback)
         )
-    
+
     sys.excepthook = handle_exception
-    
+
     app.logger.info("Logging system initialized with level: %s", log_level)
 
 # ----------------- CÀI ĐẶT -----------------
@@ -204,6 +204,7 @@ PREDICTION_HISTORY_FILE = DATA_DIR / 'prediction_history.jsonl'
 POINTS_HISTORY_FILE = DATA_DIR / 'points_history.jsonl'
 USERS_FILE = DATA_DIR / 'users.jsonl'
 POSTS_FILE = DATA_DIR / 'posts.jsonl'
+POST_REPORTS_FILE = DATA_DIR / 'post_reports.jsonl'
 POST_COMMENTS_FILE = DATA_DIR / 'post_comments.jsonl'
 POST_LIKES_FILE = DATA_DIR / 'post_likes.jsonl'
 USER_FOLLOWS_FILE = DATA_DIR / 'user_follows.jsonl'
@@ -211,6 +212,8 @@ SAVED_POSTS_FILE = DATA_DIR / 'saved_posts.jsonl'
 POST_SHARES_FILE = DATA_DIR / 'post_shares.jsonl'
 FARM_PROGRESS_FILE = DATA_DIR / 'farm_progress.jsonl'
 ADDRESSES_FILE = DATA_DIR / 'addresses.jsonl'
+PRODUCT_QUESTIONS_FILE = DATA_DIR / 'product_questions.jsonl'
+STOCK_ALERTS_FILE = DATA_DIR / 'stock_alerts.jsonl'
 ALLOWED_EXT = {'png', 'jpg', 'jpeg'}
 IMG_SIZE = (224, 224)
 CLASS_NAMES = [
@@ -402,7 +405,7 @@ def discover_models(base_dir: Path, architectures: list, logger=None) -> dict:
         # Bỏ qua các file chứa '_repaired' trong tên, chúng ta sẽ xử lý riêng
         if '_repaired' in model_path.stem:
             continue
-            
+
         filename = model_path.name
         lowername = filename.lower()
         # Tìm kiến trúc model trong tên file (không phân biệt hoa/thường)
@@ -522,13 +525,13 @@ PIPELINES = {
     'gb_noise_cmyk': (pipeline_gb_noise_cmyk, 'GaussianBlur + Noise -> CMYK'),
     'gb_noise_hsi' : (pipeline_gb_noise_hsi, 'GaussianBlur + Noise -> HSI'),
     'median_cmyk' : (pipeline_median_cmyk, 'Median -> CMYK'),
-    'median_hsi' : (pipeline_median_hsi, 'Median -> HSI'), 
+    'median_hsi' : (pipeline_median_hsi, 'Median -> HSI'),
     'average_hsv': (pipeline_average_hsv, 'Average Blur -> HSV')
 }
 
 # ----------------- Flask app -----------------
-app = Flask(__name__, 
-            static_folder=str(BASE_DIR / "static"), 
+app = Flask(__name__,
+            static_folder=str(BASE_DIR / "static"),
             template_folder=str(BASE_DIR / "templates"))
 app.config['START_TIME'] = datetime.utcnow()
 # Sử dụng biến môi trường cho secret_key, với một giá trị mặc định an toàn cho môi trường dev
@@ -652,7 +655,7 @@ def requires_admin_auth(f):
         # Kiểm tra session trước - nếu đã đăng nhập qua form và là admin
         if session.get('is_admin'):
             return f(*args, **kwargs)
-        
+
         # Nếu chưa có session admin, thử HTTP Basic Auth
         auth = request.authorization
         if not auth or not check_auth(auth.username, auth.password):
@@ -694,7 +697,7 @@ app.logger.info('Discovered %d model configurations', len(FULL_MODEL_MAP))
 # Model LRU Cache với tự động dọn dẹp
 class ModelLRUCache:
     """LRU cache an toàn thread cho các ML model với quản lý bộ nhớ tự động."""
-    
+
     def __init__(self, max_size=2):
         self.max_size = max_size
         self.cache = {}  # Python 3.7+ dict maintains insertion order
@@ -705,7 +708,7 @@ class ModelLRUCache:
             'evictions': 0,
             'current_size': 0
         }
-    
+
     def get(self, key):
         """Lấy model từ cache, chuyển nó về cuối (mới sử dụng gần đây nhất)."""
         with self.lock:
@@ -720,7 +723,7 @@ class ModelLRUCache:
                 self.stats['misses'] += 1
                 app.logger.debug("Cache MISS for %s", key)
                 return None
-    
+
     def put(self, key, value):
         """Thêm model vào cache, loại bỏ LRU nếu cần thiết."""
         with self.lock:
@@ -741,14 +744,14 @@ class ModelLRUCache:
                         "Cache EVICTION: %s (cache full: %d/%d)",
                         evicted_key, len(self.cache), self.max_size
                     )
-                
+
                 self.cache[key] = value
                 self.stats['current_size'] = len(self.cache)
                 app.logger.debug(
                     "Cache ADD: %s (size: %d/%d)",
                     key, len(self.cache), self.max_size
                 )
-    
+
     def _cleanup_model(self, key, value):
         """Dọn dẹp tài nguyên model (bộ nhớ, TensorFlow sessions, v.v.)."""
         try:
@@ -768,11 +771,11 @@ class ModelLRUCache:
                         pass
                 except Exception as e:
                     app.logger.warning("Error during model cleanup: %s", str(e))
-            
+
             app.logger.info("Model cleaned up: %s", key)
         except Exception as e:
             app.logger.error("Failed to cleanup model %s: %s", key, str(e))
-    
+
     def clear(self):
         """Xóa tất cả các model đã cache."""
         with self.lock:
@@ -781,7 +784,7 @@ class ModelLRUCache:
             self.cache.clear()
             self.stats['current_size'] = 0
             app.logger.info("Cache cleared")
-    
+
     def get_stats(self):
         """Lấy thống kê cache."""
         with self.lock:
@@ -794,12 +797,12 @@ class ModelLRUCache:
                 'max_size': self.max_size,
                 'keys': list(self.cache.keys())
             }
-    
+
     def __contains__(self, key):
         """Kiểm tra key có tồn tại trong cache không."""
         with self.lock:
             return key in self.cache
-    
+
     def __len__(self):
         """Lấy kích thước cache."""
         with self.lock:
@@ -842,19 +845,19 @@ MODEL_LOAD_LOCK = threading.Lock()
 
 def check_faq_response(question: str) -> Optional[str]:
     """Kiểm tra xem câu hỏi có match với FAQ không.
-    
+
     Args:
         question: Câu hỏi người dùng
-        
+
     Returns:
         Câu trả lời từ FAQ hoặc None nếu không match
-        
+
     Example:
         >>> check_faq_response("cà chua là gì")
         "Cà chua (Solanum lycopersicum) là loại cây trồng..."
     """
     q_lower = question.lower().strip()
-    
+
     # Exact match hoặc contains
     for key, answer in FAQ_RESPONSES.items():
         if key in q_lower or q_lower in key:
@@ -864,15 +867,15 @@ def check_faq_response(question: str) -> Optional[str]:
 
 def get_cached_response(question: str) -> Optional[str]:
     """Lấy response từ cache nếu có và chưa expired.
-    
+
     Args:
         question: Câu hỏi người dùng
-        
+
     Returns:
         Cached answer hoặc None nếu không có hoặc đã expired
     """
     q_hash = hashlib.md5(question.lower().encode()).hexdigest()
-    
+
     if q_hash in RESPONSE_CACHE:
         cached_answer, timestamp = RESPONSE_CACHE[q_hash]
         # Kiểm tra TTL
@@ -886,7 +889,7 @@ def get_cached_response(question: str) -> Optional[str]:
 
 def cache_response(question: str, answer: str) -> None:
     """Lưu response vào cache với timestamp hiện tại.
-    
+
     Args:
         question: Câu hỏi người dùng
         answer: Câu trả lời cần cache
@@ -897,10 +900,10 @@ def cache_response(question: str, answer: str) -> None:
 
 def estimate_tokens(text: str) -> int:
     """Ước tính số token trong text (rough estimate: 1 token ≈ 4 chars).
-    
+
     Args:
         text: Text cần ước tính
-        
+
     Returns:
         Số token ước tính
     """
@@ -908,27 +911,27 @@ def estimate_tokens(text: str) -> int:
 
 
 def call_gemini_with_retry(
-    model: Any, 
-    prompt: str, 
-    config: Any, 
+    model: Any,
+    prompt: str,
+    config: Any,
     max_attempts: int = 3
 ) -> Any:
     """Gọi Gemini API với retry logic (exponential backoff).
-    
+
     Args:
         model: Gemini model instance
         prompt: Prompt string để gửi tới API
         config: GenerationConfig object
         max_attempts: Số lần thử tối đa (default: 3)
-        
+
     Returns:
         Response object từ Gemini API
-        
+
     Raises:
         Exception: Khi tất cả attempts đều fail
     """
     last_error = None
-    
+
     for attempt in range(max_attempts):
         try:
             response = model.generate_content(
@@ -937,15 +940,15 @@ def call_gemini_with_retry(
                 request_options={'timeout': CHAT_API_TIMEOUT}
             )
             return response
-            
+
         except Exception as e:
             last_error = e
             error_msg = str(e)
-            
+
             # Không retry cho auth errors
             if "401" in error_msg or "403" in error_msg or "API key" in error_msg:
                 raise
-            
+
             # Retry với exponential backoff
             if attempt < max_attempts - 1:
                 wait_time = CHAT_RETRY_DELAY * (2 ** attempt)  # 2, 4, 8 seconds
@@ -953,51 +956,51 @@ def call_gemini_with_retry(
                 time.sleep(wait_time)
             else:
                 app.logger.error(f"All {max_attempts} attempts failed")
-    
+
     raise last_error
 
 
 def get_gemini_response(user_question: str) -> str:
     """Gọi API Gemini để trả lời câu hỏi về cà chua.
-    
+
     Args:
         user_question: Câu hỏi của người dùng
-        
+
     Returns:
         Câu trả lời từ Gemini hoặc thông báo lỗi
     """
     global LAST_WORKING_MODEL
-    
+
     if not GEMINI_API_KEY:
         return "[!] Hệ thống chatbot chưa được cấu hình. Vui lòng liên hệ quản trị viên."
-    
+
     if not GEMINI_MODEL:
         return "[!] Không thể khởi tạo model AI. Vui lòng liên hệ quản trị viên."
-    
+
     # Check FAQ first (nhanh và không tốn quota)
     faq_answer = check_faq_response(user_question)
     if faq_answer:
         app.logger.info("[OK] Answer from FAQ")
         return faq_answer
-    
+
     # Check cache
     cached = get_cached_response(user_question)
     if cached:
         app.logger.info("[OK] Answer from cache")
         return cached
-    
+
     # Danh sách model để thử (ưu tiên model đã thành công)
     model_names = [
         'models/gemini-flash-latest',
         'models/gemini-2.5-flash',
         'models/gemini-2.0-flash',
     ]
-    
+
     # Đưa last working model lên đầu
     if LAST_WORKING_MODEL and LAST_WORKING_MODEL in model_names:
         model_names.remove(LAST_WORKING_MODEL)
         model_names.insert(0, LAST_WORKING_MODEL)
-    
+
     # Tạo prompt
     system_prompt = """Bạn là chuyên gia cà chua thực địa trong vai trợ lý thực tế ảo.
 Trả lời HOÀN CHỈNH, TỰ NHIÊN bằng tiếng Việt, ưu tiên hướng dẫn có thể làm ngay tại vườn.
@@ -1011,16 +1014,16 @@ QUAN TRỌNG:
 - Dùng ngôn ngữ đời thường, dễ hiểu
 - Đi thẳng vào nội dung, tránh lan man
 - Không bịa nguồn hoặc thông tin không chắc chắn"""
-    
+
     full_prompt = f"{system_prompt}\n\nCâu hỏi: {user_question}\n\nTrả lời:"
-    
+
     # Thử từng model với retry logic
     last_error = None
     for model_name in model_names:
         try:
             app.logger.info(f"Trying model: {model_name}")
             model = genai.GenerativeModel(model_name)
-            
+
             # Gọi API với retry
             response = call_gemini_with_retry(
                 model,
@@ -1033,18 +1036,18 @@ QUAN TRỌNG:
                 ),
                 max_attempts=CHAT_RETRY_ATTEMPTS
             )
-            
+
             if response and response.candidates:
                 candidate = response.candidates[0]
                 finish_reason = candidate.finish_reason
-                
+
                 # Lấy text từ response
                 answer = None
                 if hasattr(response, 'text') and response.text:
                     answer = response.text.strip()
                 elif candidate.content and candidate.content.parts:
                     answer = ''.join(part.text for part in candidate.content.parts if hasattr(part, 'text')).strip()
-                
+
                 if answer and len(answer) >= CHAT_MIN_ANSWER_LENGTH:
                     app.logger.info(f"[OK] Success with {model_name} (finish: {finish_reason})")
                     LAST_WORKING_MODEL = model_name
@@ -1053,35 +1056,35 @@ QUAN TRỌNG:
                     return answer
                 else:
                     app.logger.warning(f"Response too short from {model_name}: {len(answer) if answer else 0} chars")
-            
+
         except Exception as e:
             error_msg = str(e)
             app.logger.warning(f"{model_name} failed: {error_msg[:100]}")
             last_error = error_msg
-            
+
             # Auth errors - dừng ngay
             if "401" in error_msg or "403" in error_msg or "API key" in error_msg:
                 return "[AUTH ERROR] API key không hợp lệ. Vui lòng liên hệ quản trị viên."
-            
+
             # Quota errors - thử model khác
             if "429" in error_msg or "quota" in error_msg.lower() or "RESOURCE_EXHAUSTED" in error_msg:
                 continue
-            
+
             # Timeout errors
             if "timeout" in error_msg.lower():
                 continue
-            
+
             # Các lỗi khác - thử model tiếp theo
             continue
-    
+
     # Tất cả model đều thất bại - fallback FAQ
     app.logger.error(f"All models failed. Last error: {last_error}")
-    
+
     # Thử tìm FAQ gần đúng
     faq_fuzzy = check_faq_response(user_question)
     if faq_fuzzy:
         return faq_fuzzy + "\n\n(Lưu ý: Hệ thống AI tạm thời không khả dụng, câu trả lời trên từ FAQ)"
-    
+
     # Error messages
     if last_error:
         if "429" in last_error or "quota" in last_error.lower() or "RESOURCE_EXHAUSTED" in last_error:
@@ -1089,7 +1092,7 @@ QUAN TRỌNG:
                    "Vui lòng thử lại sau hoặc liên hệ quản trị viên.")
         elif "timeout" in last_error.lower():
             return "[!] Hệ thống phản hồi quá chậm. Vui lòng thử lại với câu hỏi ngắn gọn hơn."
-    
+
     return "[!] Không thể kết nối với chatbot. Vui lòng thử lại sau hoặc tham khảo mục Giới thiệu."
 
 # Hàm giả để xử lý lỗi "Could not locate function '_input_preprocess_layer'"
@@ -1161,14 +1164,14 @@ def allowed_file(filename):
 def load_model_by_name(arch_name, pipeline_key):
     """Tải model theo tên kiến trúc và khóa pipeline với xử lý lỗi đúng cách."""
     key = (arch_name, pipeline_key)
-    
+
     try:
         # Kiểm tra LRU cache trước
         cached = LOADED_MODELS.get(key)
         if cached is not None:
             app.logger.debug("Model loaded from LRU cache: %s + %s", arch_name, pipeline_key)
             return cached
-        
+
         # Xác thực model tồn tại trong bản đồ
         if key not in FULL_MODEL_MAP:
             available_keys = list(FULL_MODEL_MAP.keys())
@@ -1181,9 +1184,9 @@ def load_model_by_name(arch_name, pipeline_key):
                 details={'arch_name': arch_name, 'pipeline_key': pipeline_key, 'available': available_keys},
                 user_message=f"Không tìm thấy model {arch_name} với pipeline {pipeline_key}"
             )
-        
+
         model_path = FULL_MODEL_MAP[key]
-        
+
         # Kiểm tra file có tồn tại không
         if not model_path.exists():
             app.logger.error("Model file not found at path: %s", model_path)
@@ -1192,9 +1195,9 @@ def load_model_by_name(arch_name, pipeline_key):
                 details={'path': str(model_path)},
                 user_message="File model không tồn tại"
             )
-        
+
         app.logger.info("Loading model: %s (size: %.2f MB)", model_path, model_path.stat().st_size / (1024*1024))
-        
+
         # Bảo vệ quá trình tải bằng lock
         with MODEL_LOAD_LOCK:
             # Kiểm tra lại cache sau khi lấy lock
@@ -1202,14 +1205,14 @@ def load_model_by_name(arch_name, pipeline_key):
             if cached is not None:
                 app.logger.debug("Model was loaded by another thread")
                 return cached
-            
+
             def _try_load(path):
                 return tf.keras.models.load_model(
                     str(path),
                     custom_objects={'_input_preprocess_layer': _input_preprocess_layer},
                     compile=False
                 )
-            
+
             # Thử tải model
             model = None
             try:
@@ -1217,10 +1220,10 @@ def load_model_by_name(arch_name, pipeline_key):
                 app.logger.info("Model loaded successfully: %s", model_path.name)
             except Exception as first_exc:
                 app.logger.warning(
-                    "Initial model load failed for %s: %s", 
+                    "Initial model load failed for %s: %s",
                     model_path.name, str(first_exc)
                 )
-                
+
                 # Thử sửa chữa cho các file .keras
                 try:
                     repaired_path = _attempt_repair_keras(model_path)
@@ -1245,7 +1248,7 @@ def load_model_by_name(arch_name, pipeline_key):
                         },
                         user_message="Không thể tải model. Vui lòng kiểm tra file model."
                     ) from first_exc
-            
+
             # Tải danh sách tên lớp
             try:
                 class_names = _find_class_names_for_model(model_path)
@@ -1257,7 +1260,7 @@ def load_model_by_name(arch_name, pipeline_key):
                     details={'path': str(model_path), 'error': str(e)},
                     user_message="Không thể tải danh sách labels"
                 ) from e
-            
+
             # Cache the model (LRU will auto-evict if needed)
             LOADED_MODELS.put(key, (model, class_names))
             cache_stats = LOADED_MODELS.get_stats()
@@ -1266,9 +1269,9 @@ def load_model_by_name(arch_name, pipeline_key):
                 cache_stats['size'], cache_stats['max_size'],
                 cache_stats['hit_rate'], cache_stats['evictions']
             )
-            
+
             return (model, class_names)
-    
+
     except ModelError:
         raise
     except Exception as e:
@@ -1455,7 +1458,7 @@ def _load_sample_features_cache():
     global CACHED_SAMPLE_FEATURES
     if CACHED_SAMPLE_FEATURES is not None:
         return CACHED_SAMPLE_FEATURES
-    
+
     cache_file = DATA_DIR / 'sample_features.pkl'
     if cache_file.exists():
         with open(cache_file, 'rb') as f:
@@ -1530,7 +1533,7 @@ def compute_sample_similarity(img_bgr):
 
         def get_max_sim_for_category(category_features):
             max_hist_sim, max_deep_sim = 0.0, 0.0
-            
+
             for features in category_features:
                 # So sánh Histogram
                 try:
@@ -1565,7 +1568,7 @@ def compute_sample_similarity(img_bgr):
 
         positive_sim = combine_scores(pos_hist, pos_deep)
         negative_sim = combine_scores(neg_hist, neg_deep)
-        
+
         app.logger.info(f"Similarity computed: pos_sim={positive_sim:.3f} (hist={pos_hist:.3f}, deep={pos_deep:.3f}), "
                        f"neg_sim={negative_sim:.3f} (hist={neg_hist:.3f}, deep={neg_deep:.3f})")
 
@@ -1645,10 +1648,10 @@ def _read_history_file():
     """Helper function to read and parse history file"""
     history_file = PREDICTION_HISTORY_FILE
     history_list = []
-    
+
     if not history_file.exists():
         return history_list
-    
+
     with open(history_file, 'r', encoding='utf-8') as f:
         for line in f:
             try:
@@ -1661,24 +1664,24 @@ def _read_history_file():
                 except:
                     entry['formatted_time'] = entry.get('timestamp', 'N/A')
                     entry['timestamp_obj'] = None
-                
+
                 # Get disease info
                 label = entry.get('predicted_label', '')
                 if label in DISEASE_INFO:
                     entry['disease_name'] = DISEASE_INFO[label]['name']
                 else:
                     entry['disease_name'] = label
-                
+
                 # Thêm confidence field từ probability nếu chưa có
                 if 'confidence' not in entry and 'probability' in entry:
                     entry['confidence'] = entry['probability']
                 elif 'confidence' not in entry:
                     entry['confidence'] = 0.0
-                
+
                 history_list.append(entry)
             except json.JSONDecodeError:
                 continue
-    
+
     return history_list
 
 @app.route('/history')
@@ -1686,21 +1689,21 @@ def history():
     """Hiển thị lịch sử dự đoán"""
     try:
         history_list = _read_history_file()
-        
+
         # Nếu không phải admin, chỉ hiện lịch sử của user hiện tại
         if not session.get('is_admin'):
             current_user_id = session.get('user_id')
             current_user_email = session.get('user_email')
-            
+
             # Filter lịch sử - CHỈ hiện entry của user hiện tại
             # Không hiện các entry cũ không có user_id (để tránh nhầm lẫn)
             history_list = [
                 entry for entry in history_list
-                if (entry.get('user_id') == current_user_id or 
+                if (entry.get('user_id') == current_user_id or
                     entry.get('user_email') == current_user_email) and
                    (entry.get('user_id') or entry.get('user_email'))  # Chỉ lấy entry có user info
             ]
-        
+
         # Sắp xếp theo thời gian mới nhất trước
         history_list.reverse()
         return render_template('history.html', history=history_list)
@@ -1805,7 +1808,7 @@ def _get_high_scores():
         scores_file = BASE_DIR / 'data' / 'quiz_scores.jsonl'
         if not scores_file.exists():
             return []
-        
+
         scores = []
         with open(scores_file, 'r', encoding='utf-8') as f:
             for line in f:
@@ -1813,7 +1816,7 @@ def _get_high_scores():
                     scores.append(json.loads(line.strip()))
                 except json.JSONDecodeError:
                     continue
-        
+
         # Sort by score desc, time asc
         scores.sort(key=lambda x: (-x.get('score', 0), x.get('timestamp', '')))
         return scores[:10]  # Top 10
@@ -1827,7 +1830,7 @@ def _save_quiz_score(player_name, score, correct_answers, total_questions, time_
         scores_dir = BASE_DIR / 'data'
         scores_dir.mkdir(parents=True, exist_ok=True)
         scores_file = scores_dir / 'quiz_scores.jsonl'
-        
+
         entry = {
             'id': str(uuid4())[:8],
             'player_name': player_name,
@@ -1837,10 +1840,10 @@ def _save_quiz_score(player_name, score, correct_answers, total_questions, time_
             'timestamp': datetime.utcnow().isoformat(),
             'time_taken': time_taken
         }
-        
+
         with open(scores_file, 'a', encoding='utf-8') as f:
             f.write(json.dumps(entry, ensure_ascii=False) + '\n')
-        
+
         return True
     except Exception:
         app.logger.exception('Error saving quiz score')
@@ -1857,15 +1860,15 @@ def _generate_voucher(player_name):
         'generated': datetime.utcnow().isoformat(),
         'description': 'Giảm giá 15% khi mua phân bón và thuốc trừ sâu cho cà chua'
     }
-    
+
     try:
         vouchers_dir = BASE_DIR / 'data'
         vouchers_dir.mkdir(parents=True, exist_ok=True)
         vouchers_file = vouchers_dir / 'vouchers.jsonl'
-        
+
         with open(vouchers_file, 'a', encoding='utf-8') as f:
             f.write(json.dumps(voucher_data, ensure_ascii=False) + '\n')
-        
+
         return voucher_data
     except Exception:
         app.logger.exception('Error generating voucher')
@@ -1899,63 +1902,63 @@ def submit_quiz():
         player_name = data.get('player_name', 'Anonymous').strip()[:50]
         answers = data.get('answers', {})
         time_taken = data.get('time_taken', 0)
-        
+
         if not player_name:
             player_name = 'Anonymous'
-        
+
         # Calculate score
         correct_count = 0
         total_questions = len(QUIZ_QUESTIONS)
-        
+
         for question in QUIZ_QUESTIONS:
             qid = str(question['id'])
             if qid in answers and answers[qid] == question['correct']:
                 correct_count += 1
-        
+
         # Calculate score (100 points per correct answer)
         score = correct_count * 100
-        
+
         # Check for perfect score or high score (>70%)
         perfect_score = (correct_count == total_questions)
         high_score = (correct_count >= total_questions * 0.7)  # 70% trở lên
         voucher = None
-        
+
         # Award voucher for high score
         if high_score:
             base_value = 50000 if perfect_score else 30000  # 50k for perfect, 30k for high score
-            
+
             # Generate voucher code
             voucher_code = f"QUIZ{str(uuid4())[:8].upper()}"
-            
+
             # If user is logged in, add voucher to account with membership boost
             if 'user_id' in session and session.get('user_id') != 'admin':
                 user_id = session.get('user_id')
                 user = get_user_by_id(user_id)
-                
+
                 if user:
                     # Apply membership voucher boost
                     tier = user.get('membership_tier', 'bronze')
                     benefits = get_membership_benefits(tier)
                     voucher_value = int(base_value * benefits.get('voucher_boost', 1.0))
-                    
+
                     # Add voucher to user account
                     add_voucher_to_user(user_id, voucher_code, voucher_value, 'quiz')
-                    
+
                     # Update user statistics
                     quiz_completed = user.get('quiz_completed', 0) + 1
                     update_user(user_id, {'quiz_completed': quiz_completed})
-                    
+
                     # Award points for completing quiz
                     add_points(user_id, 50, 'quiz_completed', 'Hoàn thành quiz kiến thức')
                     session['user_points'] = user.get('points', 0) + 50
-                    
+
                     # Update quest progress
                     update_quest_progress(user_id, 'game', increment=1)
-                    
+
                     # Check achievements
                     if perfect_score:
                         check_and_award_achievements(user_id, 'quiz', {'perfect': True})
-                    
+
                     voucher = {
                         'code': voucher_code,
                         'value': voucher_value,
@@ -1971,13 +1974,13 @@ def submit_quiz():
                     'message': f'Đăng nhập và nhập mã để nhận giảm giá {voucher_value:,}đ!',
                     'auto_added': False
                 }
-        
+
         # Save score
         _save_quiz_score(player_name, score, correct_count, total_questions, time_taken)
-        
+
         # Get updated high scores
         high_scores = _get_high_scores()
-        
+
         return {
             'ok': True,
             'score': score,
@@ -1988,7 +1991,7 @@ def submit_quiz():
             'voucher': voucher,
             'high_scores': high_scores
         }
-        
+
     except Exception as e:
         app.logger.exception('Error submitting quiz')
         return {'ok': False, 'error': str(e)}, 500
@@ -2001,7 +2004,7 @@ def _get_memory_high_scores():
         scores_file = BASE_DIR / 'data' / 'memory_scores.jsonl'
         if not scores_file.exists():
             return []
-        
+
         scores = []
         with open(scores_file, 'r', encoding='utf-8') as f:
             for line in f:
@@ -2009,7 +2012,7 @@ def _get_memory_high_scores():
                     scores.append(json.loads(line.strip()))
                 except json.JSONDecodeError:
                     continue
-        
+
         # Sort by score desc, time asc
         scores.sort(key=lambda x: (-x.get('score', 0), x.get('time_taken', 999)))
         return scores[:10]  # Top 10
@@ -2023,7 +2026,7 @@ def _save_memory_score(player_name, score, moves, time_taken, difficulty, pairs)
         scores_dir = BASE_DIR / 'data'
         scores_dir.mkdir(parents=True, exist_ok=True)
         scores_file = scores_dir / 'memory_scores.jsonl'
-        
+
         entry = {
             'id': str(uuid4())[:8],
             'player_name': player_name,
@@ -2034,10 +2037,10 @@ def _save_memory_score(player_name, score, moves, time_taken, difficulty, pairs)
             'pairs': pairs,
             'timestamp': datetime.utcnow().isoformat()
         }
-        
+
         with open(scores_file, 'a', encoding='utf-8') as f:
             f.write(json.dumps(entry, ensure_ascii=False) + '\n')
-        
+
         app.logger.info(f'Saved memory score: {player_name} - {score}')
         return True
     except Exception:
@@ -2054,7 +2057,7 @@ def memory_game():
     # Get random tomato images
     images_dir = Path(app.static_folder) / 'images' / 'tomato_samples'
     tomato_images = []
-    
+
     if images_dir.exists():
         # Get all image files
         for ext in ['*.jpg', '*.jpeg', '*.png', '*.JPG', '*.JPEG', '*.PNG']:
@@ -2062,11 +2065,11 @@ def memory_game():
                 url_for('static', filename=f'images/tomato_samples/{img.name}')
                 for img in images_dir.glob(ext)
             ])
-    
+
     # Shuffle and limit to 20 images max
     random.shuffle(tomato_images)
     tomato_images = tomato_images[:20]
-    
+
     return render_template('memory_game.html', tomato_images=tomato_images)
 
 @app.route('/api/memory/submit', methods=['POST'])
@@ -2080,10 +2083,10 @@ def submit_memory():
         time_taken = data.get('time_taken', 0)
         difficulty = data.get('difficulty', 'medium')
         pairs = data.get('pairs', 8)
-        
+
         if not player_name:
             player_name = 'Anonymous'
-        
+
         # Award voucher for high score (based on difficulty)
         voucher = None
         min_score_for_voucher = {
@@ -2091,7 +2094,7 @@ def submit_memory():
             'medium': 900,
             'hard': 1100
         }
-        
+
         if score >= min_score_for_voucher.get(difficulty, 900):
             # Base voucher value increases with difficulty
             base_values = {
@@ -2100,39 +2103,39 @@ def submit_memory():
                 'hard': 40000     # 40k for hard
             }
             base_value = base_values.get(difficulty, 25000)
-            
+
             # Generate voucher code
             voucher_code = f"MEM{str(uuid4())[:8].upper()}"
-            
+
             # If user is logged in, add voucher to account with membership boost
             if 'user_id' in session and session.get('user_id') != 'admin':
                 user_id = session.get('user_id')
                 user = get_user_by_id(user_id)
-                
+
                 if user:
                     # Apply membership voucher boost
                     tier = user.get('membership_tier', 'bronze')
                     benefits = get_membership_benefits(tier)
                     voucher_value = int(base_value * benefits.get('voucher_boost', 1.0))
-                    
+
                     # Add voucher to user account
                     add_voucher_to_user(user_id, voucher_code, voucher_value, 'memory_game')
-                    
+
                     # Update user statistics
                     memory_completed = user.get('memory_completed', 0) + 1
                     update_user(user_id, {'memory_completed': memory_completed})
-                    
+
                     # Award points for completing memory game
                     add_points(user_id, 30, 'memory_game', 'Hoàn thành trò chơi trí nhớ')
                     session['user_points'] = user.get('points', 0) + 30
-                    
+
                     # Update quest progress
                     update_quest_progress(user_id, 'game', increment=1)
-                    
+
                     # Check achievements (fast completion)
                     if time_taken < 20:
                         check_and_award_achievements(user_id, 'memory', {'fast': True, 'time': time_taken})
-                    
+
                     voucher = {
                         'code': voucher_code,
                         'value': voucher_value,
@@ -2148,15 +2151,15 @@ def submit_memory():
                     'message': f'Đăng nhập và nhập mã để nhận giảm giá {voucher_value:,}đ!',
                     'auto_added': False
                 }
-        
+
         # Save score
         _save_memory_score(player_name, score, moves, time_taken, difficulty, pairs)
-        
+
         return {
             'ok': True,
             'voucher': voucher
         }
-        
+
     except Exception as e:
         app.logger.exception('Error submitting memory game score')
         return {'ok': False, 'error': str(e)}, 500
@@ -2215,15 +2218,15 @@ def _save_farm_progress(user_id, progress_data):
             data for data in _load_jsonl_records(FARM_PROGRESS_FILE)
             if data.get('user_id') != user_id
         ]
-        
+
         # Add new data
         progress_data['user_id'] = user_id
         progress_data['updated_at'] = datetime.utcnow().isoformat()
         all_data.append(progress_data)
-        
+
         # Write all data
         _write_jsonl_records(FARM_PROGRESS_FILE, all_data)
-        
+
         return True
     except Exception:
         app.logger.exception('Error saving farm progress')
@@ -2239,10 +2242,10 @@ def farm_game():
     if 'user_id' not in session:
         flash('Vui lòng đăng nhập để chơi game')
         return redirect(url_for('login'))
-    
+
     user_id = session.get('user_id')
     progress = _get_farm_progress(user_id)
-    
+
     # Initialize new farm if no progress
     if not progress:
         progress = {
@@ -2259,11 +2262,11 @@ def farm_game():
             'level': 1
         }
         _save_farm_progress(user_id, progress)
-    
+
     # Ensure plants is a list with proper structure
     if not isinstance(progress['plants'], list):
         progress['plants'] = [None] * 6
-    
+
     return render_template('farm_rpg.html', progress=progress)
 
 @app.route('/api/farm/plant', methods=['POST'])
@@ -2271,28 +2274,28 @@ def farm_plant():
     """Plant a new tomato in a slot"""
     if 'user_id' not in session:
         return {'ok': False, 'error': 'Not logged in'}, 401
-    
+
     try:
         user_id = session.get('user_id')
         data = request.get_json()
         slot = data.get('slot', 0)
-        
+
         progress = _get_farm_progress(user_id)
         if not progress:
             return {'ok': False, 'error': 'No farm data'}, 400
-        
+
         # Check if user has enough coins
         plant_cost = 20
         if progress['coins'] < plant_cost:
             return {'ok': False, 'error': 'Không đủ xu!'}, 400
-        
+
         # Check if slot is valid and empty
         if slot < 0 or slot >= len(progress['plants']):
             return {'ok': False, 'error': 'Slot không hợp lệ'}, 400
-        
+
         if progress['plants'][slot] is not None:
             return {'ok': False, 'error': 'Ô này đã có cây rồi!'}, 400
-        
+
         # Create new plant
         plant = {
             'id': str(uuid4())[:8],
@@ -2303,14 +2306,14 @@ def farm_plant():
             'last_watered': datetime.utcnow().isoformat(),
             'last_fertilized': None
         }
-        
+
         progress['plants'][slot] = plant
         progress['coins'] -= plant_cost
-        
+
         _save_farm_progress(user_id, progress)
-        
+
         return {'ok': True, 'progress': progress}
-        
+
     except Exception as e:
         app.logger.exception('Error planting')
         return {'ok': False, 'error': str(e)}, 500
@@ -2320,35 +2323,35 @@ def farm_water_new():
     """Water a plant in slot"""
     if 'user_id' not in session:
         return {'ok': False, 'error': 'Not logged in'}, 401
-    
+
     try:
         user_id = session.get('user_id')
         data = request.get_json()
         slot = data.get('slot', 0)
-        
+
         progress = _get_farm_progress(user_id)
         if not progress:
             return {'ok': False, 'error': 'No farm data'}, 400
-        
+
         # Check water in inventory
         if progress['inventory'].get('water', 0) <= 0:
             return {'ok': False, 'error': 'Hết nước! Mua thêm ở cửa hàng.'}, 400
-        
+
         # Check if slot is valid and has plant
         if slot < 0 or slot >= len(progress['plants']) or progress['plants'][slot] is None:
             return {'ok': False, 'error': 'Không có cây ở đây!'}, 400
-        
+
         plant = progress['plants'][slot]
-        
+
         # Water the plant - boost health slightly
         plant['health'] = min(100, plant['health'] + 5)
         plant['last_watered'] = datetime.utcnow().isoformat()
         progress['inventory']['water'] -= 1
-        
+
         _save_farm_progress(user_id, progress)
-        
+
         return {'ok': True, 'progress': progress}
-        
+
     except Exception as e:
         app.logger.exception('Error watering')
         return {'ok': False, 'error': str(e)}, 500
@@ -2358,35 +2361,35 @@ def farm_fertilize_new():
     """Fertilize a plant in slot"""
     if 'user_id' not in session:
         return {'ok': False, 'error': 'Not logged in'}, 401
-    
+
     try:
         user_id = session.get('user_id')
         data = request.get_json()
         slot = data.get('slot', 0)
-        
+
         progress = _get_farm_progress(user_id)
         if not progress:
             return {'ok': False, 'error': 'No farm data'}, 400
-        
+
         # Check fertilizer in inventory
         if progress['inventory'].get('fertilizer', 0) <= 0:
             return {'ok': False, 'error': 'Hết phân bón!'}, 400
-        
+
         # Check if slot is valid and has plant
         if slot < 0 or slot >= len(progress['plants']) or progress['plants'][slot] is None:
             return {'ok': False, 'error': 'Không có cây ở đây!'}, 400
-        
+
         plant = progress['plants'][slot]
-        
+
         # Fertilize - speed up growth
         plant['health'] = min(100, plant['health'] + 10)
         plant['last_fertilized'] = datetime.utcnow().isoformat()
         progress['inventory']['fertilizer'] -= 1
-        
+
         _save_farm_progress(user_id, progress)
-        
+
         return {'ok': True, 'progress': progress}
-        
+
     except Exception as e:
         app.logger.exception('Error fertilizing')
         return {'ok': False, 'error': str(e)}, 500
@@ -2396,39 +2399,39 @@ def farm_treat_new():
     """Treat a diseased plant"""
     if 'user_id' not in session:
         return {'ok': False, 'error': 'Not logged in'}, 401
-    
+
     try:
         user_id = session.get('user_id')
         data = request.get_json()
         slot = data.get('slot', 0)
         medicine = data.get('medicine', 'medicine')
-        
+
         progress = _get_farm_progress(user_id)
         if not progress:
             return {'ok': False, 'error': 'No farm data'}, 400
-        
+
         # Check if slot is valid and has plant
         if slot < 0 or slot >= len(progress['plants']) or progress['plants'][slot] is None:
             return {'ok': False, 'error': 'Không có cây ở đây!'}, 400
-        
+
         plant = progress['plants'][slot]
-        
+
         if not plant.get('disease'):
             return {'ok': False, 'error': 'Cây không bị bệnh!'}, 400
-        
+
         # Check medicine in inventory
         if progress['inventory'].get(medicine, 0) <= 0:
             return {'ok': False, 'error': f'Hết {medicine}!'}, 400
-        
+
         # Cure the disease
         plant['disease'] = None
         plant['health'] = min(100, plant['health'] + 20)
         progress['inventory'][medicine] -= 1
-        
+
         _save_farm_progress(user_id, progress)
-        
+
         return {'ok': True, 'progress': progress}
-        
+
     except Exception as e:
         app.logger.exception('Error treating')
         return {'ok': False, 'error': str(e)}, 500
@@ -2438,47 +2441,47 @@ def farm_harvest_new():
     """Harvest a mature plant"""
     if 'user_id' not in session:
         return {'ok': False, 'error': 'Not logged in'}, 401
-    
+
     try:
         user_id = session.get('user_id')
         data = request.get_json()
         slot = data.get('slot', 0)
-        
+
         progress = _get_farm_progress(user_id)
         if not progress:
             return {'ok': False, 'error': 'No farm data'}, 400
-        
+
         # Check if slot is valid and has plant
         if slot < 0 or slot >= len(progress['plants']) or progress['plants'][slot] is None:
             return {'ok': False, 'error': 'Không có cây ở đây!'}, 400
-        
+
         plant = progress['plants'][slot]
-        
+
         if plant['stage'] != 'fruiting':
             return {'ok': False, 'error': 'Cây chưa ra quả!'}, 400
-        
+
         # Calculate reward based on health
         base_reward = 50
         health_bonus = int(base_reward * (plant['health'] / 100))
         total_reward = base_reward + health_bonus
-        
+
         # Give reward
         progress['coins'] += total_reward
         progress['total_harvested'] += 1
         progress['total_earned'] += total_reward
-        
+
         # Check level up
         harvests_for_next_level = progress['level'] * 10
         if progress['total_harvested'] >= harvests_for_next_level:
             progress['level'] += 1
-        
+
         # Remove plant from slot
         progress['plants'][slot] = None
-        
+
         _save_farm_progress(user_id, progress)
-        
+
         return {'ok': True, 'progress': progress, 'reward': total_reward}
-        
+
     except Exception as e:
         app.logger.exception('Error harvesting')
         return {'ok': False, 'error': str(e)}, 500
@@ -2488,16 +2491,16 @@ def farm_buy_new():
     """Buy an item from shop"""
     if 'user_id' not in session:
         return {'ok': False, 'error': 'Not logged in'}, 401
-    
+
     try:
         user_id = session.get('user_id')
         data = request.get_json()
         item = data.get('item')
-        
+
         progress = _get_farm_progress(user_id)
         if not progress:
             return {'ok': False, 'error': 'No farm data'}, 400
-        
+
         # Item prices
         prices = {
             'seed': 20,
@@ -2506,26 +2509,26 @@ def farm_buy_new():
             'pesticide': 20,
             'medicine': 30
         }
-        
+
         if item not in prices:
             return {'ok': False, 'error': 'Item không tồn tại!'}, 400
-        
+
         price = prices[item]
-        
+
         # Check if user has enough coins
         if progress['coins'] < price:
             return {'ok': False, 'error': 'Không đủ xu!'}, 400
-        
+
         # Buy item (seed is special - doesn't go to inventory)
         if item != 'seed':
             progress['inventory'][item] = progress['inventory'].get(item, 0) + 1
-        
+
         progress['coins'] -= price
-        
+
         _save_farm_progress(user_id, progress)
-        
+
         return {'ok': True, 'progress': progress}
-        
+
     except Exception as e:
         app.logger.exception('Error buying')
         return {'ok': False, 'error': str(e)}, 500
@@ -2535,31 +2538,31 @@ def farm_water(plant_id):
     """Water a plant"""
     if 'user_id' not in session:
         return {'ok': False, 'error': 'Not logged in'}, 401
-    
+
     try:
         user_id = session.get('user_id')
         progress = _get_farm_progress(user_id)
-        
+
         if not progress:
             return {'ok': False, 'error': 'No farm data'}, 400
-        
+
         # Check water in inventory
         if progress['inventory'].get('water', 0) <= 0:
             return {'ok': False, 'error': 'Hết nước! Mua thêm trong cửa hàng.'}, 400
-        
+
         # Find plant
         plant = next((p for p in progress['plants'] if p['id'] == plant_id), None)
         if not plant:
             return {'ok': False, 'error': 'Plant not found'}, 404
-        
+
         # Water the plant
         plant['water_level'] = min(100, plant['water_level'] + 50)
         progress['inventory']['water'] -= 1
-        
+
         _save_farm_progress(user_id, progress)
-        
+
         return {'ok': True, 'plant': plant, 'inventory': progress['inventory']}
-        
+
     except Exception as e:
         app.logger.exception('Error watering')
         return {'ok': False, 'error': str(e)}, 500
@@ -2569,34 +2572,34 @@ def farm_fertilize(plant_id):
     """Fertilize a plant"""
     if 'user_id' not in session:
         return {'ok': False, 'error': 'Not logged in'}, 401
-    
+
     try:
         data = request.get_json() or {}
         fertilizer_type = data.get('type', 'fertilizer')
-        
+
         user_id = session.get('user_id')
         progress = _get_farm_progress(user_id)
-        
+
         if not progress:
             return {'ok': False, 'error': 'No farm data'}, 400
-        
+
         # Check fertilizer in inventory
         if progress['inventory'].get(fertilizer_type, 0) <= 0:
             return {'ok': False, 'error': f'Hết {FARM_ITEMS[fertilizer_type]["name"]}!'}, 400
-        
+
         # Find plant
         plant = next((p for p in progress['plants'] if p['id'] == plant_id), None)
         if not plant:
             return {'ok': False, 'error': 'Plant not found'}, 404
-        
+
         # Apply fertilizer
         plant['fertilized'] = fertilizer_type
         progress['inventory'][fertilizer_type] -= 1
-        
+
         _save_farm_progress(user_id, progress)
-        
+
         return {'ok': True, 'plant': plant, 'inventory': progress['inventory']}
-        
+
     except Exception as e:
         app.logger.exception('Error fertilizing')
         return {'ok': False, 'error': str(e)}, 500
@@ -2606,27 +2609,27 @@ def farm_treat(plant_id):
     """Treat a diseased plant"""
     if 'user_id' not in session:
         return {'ok': False, 'error': 'Not logged in'}, 401
-    
+
     try:
         data = request.get_json() or {}
         treatment = data.get('treatment')
-        
+
         user_id = session.get('user_id')
         progress = _get_farm_progress(user_id)
-        
+
         if not progress:
             return {'ok': False, 'error': 'No farm data'}, 400
-        
+
         # Find plant
         plant = next((p for p in progress['plants'] if p['id'] == plant_id), None)
         if not plant or not plant.get('disease'):
             return {'ok': False, 'error': 'Cây không bệnh!'}, 400
-        
+
         # Get disease info
         disease = next((d for d in FARM_DISEASES if d['id'] == plant['disease']), None)
         if not disease:
             return {'ok': False, 'error': 'Unknown disease'}, 400
-        
+
         # Check if treatment is correct
         treatment_map = {
             'Thuốc trừ nấm': 'fungicide',
@@ -2634,31 +2637,31 @@ def farm_treat(plant_id):
             'Thuốc kháng sinh': 'antibiotic',
             'Loại bỏ cây': 'remove'
         }
-        
+
         required_item = treatment_map.get(disease['treatment'])
-        
+
         if treatment == 'remove':
             # Remove the plant
             progress['plants'] = [p for p in progress['plants'] if p['id'] != plant_id]
             _save_farm_progress(user_id, progress)
             return {'ok': True, 'removed': True, 'message': 'Đã loại bỏ cây bệnh'}
-        
+
         # Check if user has the right treatment
         if not required_item or progress['inventory'].get(required_item, 0) <= 0:
             return {'ok': False, 'error': f'Cần {disease["treatment"]} để chữa bệnh này!'}, 400
-        
+
         # Apply treatment
         if treatment == required_item:
             plant['disease'] = None
             plant['health'] = min(100, plant['health'] + 20)
             progress['inventory'][required_item] -= 1
-            
+
             _save_farm_progress(user_id, progress)
-            
+
             return {'ok': True, 'plant': plant, 'inventory': progress['inventory']}
         else:
             return {'ok': False, 'error': 'Sai loại thuốc!'}, 400
-        
+
     except Exception as e:
         app.logger.exception('Error treating')
         return {'ok': False, 'error': str(e)}, 500
@@ -2668,38 +2671,38 @@ def farm_harvest(plant_id):
     """Harvest a mature plant"""
     if 'user_id' not in session:
         return {'ok': False, 'error': 'Not logged in'}, 401
-    
+
     try:
         user_id = session.get('user_id')
         progress = _get_farm_progress(user_id)
-        
+
         if not progress:
             return {'ok': False, 'error': 'No farm data'}, 400
-        
+
         # Find plant
         plant = next((p for p in progress['plants'] if p['id'] == plant_id), None)
         if not plant:
             return {'ok': False, 'error': 'Plant not found'}, 404
-        
+
         # Check if plant is ready to harvest
         if plant['stage'] != 'fruiting' or plant.get('disease'):
             return {'ok': False, 'error': 'Cây chưa sẵn sàng thu hoạch!'}, 400
-        
+
         # Calculate yield based on health
         base_yield = 50
         health_multiplier = plant['health'] / 100
         yield_coins = int(base_yield * health_multiplier)
-        
+
         # Bonus for perfect health
         if plant['health'] >= 95:
             yield_coins = int(yield_coins * 1.5)
-        
+
         # Remove plant and add coins
         progress['plants'] = [p for p in progress['plants'] if p['id'] != plant_id]
         progress['coins'] += yield_coins
         progress['total_harvested'] = progress.get('total_harvested', 0) + 1
         progress['total_earned'] = progress.get('total_earned', 0) + yield_coins
-        
+
         # Level up check
         harvests_needed = progress.get('level', 1) * 5
         if progress['total_harvested'] >= harvests_needed:
@@ -2707,9 +2710,9 @@ def farm_harvest(plant_id):
             leveled_up = True
         else:
             leveled_up = False
-        
+
         _save_farm_progress(user_id, progress)
-        
+
         return {
             'ok': True,
             'yield': yield_coins,
@@ -2718,54 +2721,9 @@ def farm_harvest(plant_id):
             'leveled_up': leveled_up,
             'level': progress.get('level', 1)
         }
-        
+
     except Exception as e:
         app.logger.exception('Error harvesting')
-        return {'ok': False, 'error': str(e)}, 500
-
-@app.route('/api/farm/buy', methods=['POST'])
-def farm_buy():
-    """Buy items from shop"""
-    if 'user_id' not in session:
-        return {'ok': False, 'error': 'Not logged in'}, 401
-    
-    try:
-        data = request.get_json() or {}
-        item = data.get('item')
-        quantity = data.get('quantity', 1)
-        
-        user_id = session.get('user_id')
-        progress = _get_farm_progress(user_id)
-        
-        if not progress:
-            return {'ok': False, 'error': 'No farm data'}, 400
-        
-        # Check if item exists
-        if item not in FARM_ITEMS:
-            return {'ok': False, 'error': 'Item not found'}, 404
-        
-        # Calculate cost
-        item_data = FARM_ITEMS[item]
-        total_cost = item_data['price'] * quantity
-        
-        # Check if user has enough coins
-        if progress['coins'] < total_cost:
-            return {'ok': False, 'error': 'Không đủ xu!'}, 400
-        
-        # Add item to inventory
-        progress['inventory'][item] = progress['inventory'].get(item, 0) + quantity
-        progress['coins'] -= total_cost
-        
-        _save_farm_progress(user_id, progress)
-        
-        return {
-            'ok': True,
-            'inventory': progress['inventory'],
-            'coins': progress['coins']
-        }
-        
-    except Exception as e:
-        app.logger.exception('Error buying item')
         return {'ok': False, 'error': str(e)}, 500
 
 @app.route('/api/farm/update', methods=['POST'])
@@ -2773,24 +2731,24 @@ def farm_update():
     """Update farm state (called periodically by client)"""
     if 'user_id' not in session:
         return {'ok': False, 'error': 'Not logged in'}, 401
-    
+
     try:
         user_id = session.get('user_id')
         progress = _get_farm_progress(user_id)
-        
+
         if not progress:
             return {'ok': False, 'error': 'No farm data'}, 400
-        
+
         current_time = datetime.utcnow()
-        
+
         # Update each plant in slots
         for i, plant in enumerate(progress['plants']):
             if plant is None:  # Skip empty slots
                 continue
-                
+
             planted_time = datetime.fromisoformat(plant['planted_at'])
             age_seconds = (current_time - planted_time).total_seconds()
-            
+
             # Growth stages (in seconds)
             stage_durations = {
                 'seed': 30,      # 30s
@@ -2799,13 +2757,13 @@ def farm_update():
                 'mature': 120,   # 2 min
                 'fruiting': 0    # ready to harvest
             }
-            
+
             # Apply fertilizer speed boost
             if plant.get('last_fertilized'):
                 fertilized_time = datetime.fromisoformat(plant['last_fertilized'])
                 if (current_time - fertilized_time).total_seconds() < 300:  # Boost for 5 minutes
                     age_seconds *= 1.3
-            
+
             # Determine stage
             total = 0
             for stage, duration in stage_durations.items():
@@ -2815,37 +2773,37 @@ def farm_update():
                     break
             else:
                 plant['stage'] = 'fruiting'
-            
+
             # Health decreases slowly over time if not watered
             if plant.get('last_watered'):
                 watered_time = datetime.fromisoformat(plant['last_watered'])
                 minutes_since_water = (current_time - watered_time).total_seconds() / 60
                 if minutes_since_water > 5:  # Start losing health after 5 min without water
                     plant['health'] = max(0, plant['health'] - int((minutes_since_water - 5) * 0.5))
-            
+
             # Random disease (3% chance if health < 70)
             if plant['stage'] in ['growing', 'mature', 'fruiting'] and plant['health'] < 70 and not plant.get('disease'):
                 if random.random() < 0.03:  # 3% chance
                     diseases = ['leaf_spot', 'pests', 'thirsty']
                     plant['disease'] = random.choice(diseases)
-            
+
             # Disease damage
             if plant.get('disease'):
                 disease_damage = {'leaf_spot': 0.5, 'pests': 0.8, 'thirsty': 0.3}
                 damage = disease_damage.get(plant['disease'], 0.5)
                 plant['health'] = max(0, plant['health'] - damage)
-            
+
             # Plant dies if health reaches 0
             if plant['health'] <= 0:
                 progress['plants'][i] = None  # Remove dead plant
-        
+
         _save_farm_progress(user_id, progress)
-        
+
         return {
             'ok': True,
             'progress': progress
         }
-        
+
     except Exception as e:
         app.logger.exception('Error updating farm')
         return {'ok': False, 'error': str(e)}, 500
@@ -2854,48 +2812,48 @@ def farm_update():
 def redeem_voucher():
     """Redeem a voucher code and add it to user account"""
     app.logger.info('Redeem voucher request received')
-    
+
     try:
         # Check if user is logged in
         if 'user_id' not in session:
             app.logger.warning('Redeem voucher: User not logged in')
             return {'ok': False, 'error': 'Vui lòng đăng nhập để nhập mã giảm giá'}, 401
-        
+
         user_id = session.get('user_id')
         app.logger.info(f'Redeem voucher: User ID = {user_id}')
-        
+
         if user_id == 'admin':
             app.logger.warning('Redeem voucher: Admin tried to redeem')
             return {'ok': False, 'error': 'Admin không thể sử dụng mã giảm giá'}, 403
-        
+
         data = request.get_json()
         voucher_code = data.get('code', '').strip().upper()
         app.logger.info(f'Redeem voucher: Code = {voucher_code}')
-        
+
         if not voucher_code:
             app.logger.warning('Redeem voucher: Empty code')
             return {'ok': False, 'error': 'Vui lòng nhập mã giảm giá'}, 400
-        
+
         # Validate voucher code format (must start with MEM or QUIZ and be at least 8 characters)
         if not (voucher_code.startswith('MEM') or voucher_code.startswith('QUIZ')):
             app.logger.warning(f'Redeem voucher: Invalid prefix - {voucher_code}')
             return {'ok': False, 'error': 'Mã giảm giá không hợp lệ. Mã phải bắt đầu bằng MEM hoặc QUIZ (từ trò chơi)'}, 400
-        
+
         if len(voucher_code) < 8:
             app.logger.warning(f'Redeem voucher: Too short - {voucher_code}')
             return {'ok': False, 'error': 'Mã giảm giá không hợp lệ. Mã phải có ít nhất 8 ký tự'}, 400
-        
+
         user = get_user_by_id(user_id)
         if not user:
             return {'ok': False, 'error': 'Không tìm thấy thông tin người dùng'}, 404
-        
+
         # Check if voucher already exists in user's account
         existing_vouchers = user.get('vouchers', [])
         for v in existing_vouchers:
             if v.get('code') == voucher_code:
                 app.logger.warning(f'Redeem voucher: Already exists - {voucher_code}')
                 return {'ok': False, 'error': 'Mã giảm giá này đã có trong tài khoản của bạn rồi!'}, 400
-        
+
         # Determine voucher value based on code prefix and difficulty
         # MEM codes from memory game
         if voucher_code.startswith('MEM'):
@@ -2908,15 +2866,15 @@ def redeem_voucher():
         else:
             voucher_value = 20000
             source = 'game'
-        
+
         # Apply membership boost
         tier = user.get('membership_tier', 'bronze')
         benefits = get_membership_benefits(tier)
         voucher_value = int(voucher_value * benefits.get('voucher_boost', 1.0))
-        
+
         # Add voucher to user
         success = add_voucher_to_user(user_id, voucher_code, voucher_value, source)
-        
+
         if success:
             app.logger.info(f'User {user_id} redeemed voucher: {voucher_code} ({voucher_value:,}đ)')
             return {
@@ -2929,7 +2887,7 @@ def redeem_voucher():
             }
         else:
             return {'ok': False, 'error': 'Không thể thêm mã giảm giá. Vui lòng thử lại'}, 500
-            
+
     except Exception as e:
         app.logger.exception('Error redeeming voucher')
         return {'ok': False, 'error': 'Lỗi hệ thống. Vui lòng thử lại sau'}, 500
@@ -2943,23 +2901,23 @@ def do_daily_checkin():
         # Check if user is logged in
         if 'user_id' not in session:
             return {'ok': False, 'error': 'Vui lòng đăng nhập để điểm danh'}, 401
-        
+
         user_id = session.get('user_id')
-        
+
         if user_id == 'admin':
             return {'ok': False, 'error': 'Admin không thể điểm danh'}, 403
-        
+
         checkin_result = process_daily_checkin(user_id)
-        
+
         if not checkin_result.get('ok'):
             return {
                 'ok': False,
                 'error': checkin_result.get('error', 'Không thể điểm danh')
             }, 400
-        
+
         # Update session points
         session['user_points'] = checkin_result.get('total_points', session.get('user_points', 0))
-        
+
         return {
             'ok': True,
             'message': checkin_result.get('message', 'Điểm danh thành công!'),
@@ -2979,23 +2937,23 @@ def do_makeup_checkin():
         # Check if user is logged in
         if 'user_id' not in session:
             return {'ok': False, 'error': 'Vui lòng đăng nhập để bù điểm danh'}, 401
-        
+
         user_id = session.get('user_id')
-        
+
         if user_id == 'admin':
             return {'ok': False, 'error': 'Admin không thể bù điểm danh'}, 403
-        
+
         makeup_result = process_makeup_checkin(user_id)
-        
+
         if not makeup_result.get('ok'):
             return {
                 'ok': False,
                 'error': makeup_result.get('error', 'Không thể bù điểm danh')
             }, 400
-        
+
         # Update session points
         session['user_points'] = makeup_result.get('total_points', session.get('user_points', 0))
-        
+
         return {
             'ok': True,
             'message': makeup_result.get('message', 'Bù điểm danh thành công!'),
@@ -3017,37 +2975,37 @@ def checkin_status():
         # Check if user is logged in
         if 'user_id' not in session:
             return {'ok': False, 'error': 'Vui lòng đăng nhập'}, 401
-        
+
         user_id = session.get('user_id')
-        
+
         if user_id == 'admin':
             return {
                 'ok': True,
                 'can_checkin': False,
                 'reason': 'Admin cannot checkin'
             }
-        
+
         user = get_user_by_id(user_id)
         if not user:
             return {'ok': False, 'error': 'Không tìm thấy người dùng'}, 404
-        
+
         now = datetime.now()
         today = now.date()
         current_month = now.strftime('%Y-%m')
         last_checkin_date = None
-        
+
         if user.get('last_checkin'):
             try:
                 last_checkin_date = datetime.fromisoformat(user.get('last_checkin')).date()
             except ValueError:
                 pass
-        
+
         can_checkin = last_checkin_date != today
-        
+
         # Check makeup eligibility
         can_makeup = False
         makeup_remaining = 0
-        
+
         if last_checkin_date and not can_checkin:  # Already checked in today
             can_makeup = False
         elif last_checkin_date and (today - last_checkin_date).days == 1:  # Checked in yesterday
@@ -3056,19 +3014,19 @@ def checkin_status():
             # Check if remaining makeup quota
             makeup_month = user.get('makeup_checkins_month', '')
             makeup_count = user.get('makeup_checkins_this_month', 0)
-            
+
             if makeup_month != current_month:
                 makeup_count = 0
                 makeup_remaining = MAKEUP_CHECKIN_MAX_PER_MONTH
             else:
                 makeup_remaining = max(0, MAKEUP_CHECKIN_MAX_PER_MONTH - makeup_count)
-            
+
             can_makeup = makeup_remaining > 0
-        
+
         # Get wallet balance for makeup checki
         wallet = get_user_wallet(user_id)
         wallet_balance = float(wallet.get('balance', 0))
-        
+
         return {
             'ok': True,
             'can_checkin': can_checkin,
@@ -3720,22 +3678,6 @@ def api_open_blind_box():
         app.logger.exception('Error opening blind box')
         return {'ok': False, 'error': 'Có lỗi xảy ra khi mở hộp mù'}, 500
 
-@app.route('/api/products')
-def api_products():
-    """API endpoint to get products"""
-    try:
-        products = load_products()
-        status_filter = request.args.get('status', 'active')
-        
-        # Filter by status
-        if status_filter:
-            products = [p for p in products if p.get('status', 'active') == status_filter]
-        
-        return jsonify({'ok': True, 'products': products})
-    except Exception as e:
-        app.logger.error(f'Error loading products API: {e}')
-        return jsonify({'ok': False, 'error': str(e)})
-
 # ==================== PRODUCT ROUTES ====================
 
 @app.route('/product/<int:product_id>')
@@ -3745,13 +3687,144 @@ def product_detail(product_id):
     if not product:
         flash('Sản phẩm không tồn tại', 'error')
         return redirect(url_for('shop'))
-    
+
     # Only show active products to non-admin users
     if product.get('status') != 'active' and not session.get('is_admin'):
         flash('Sản phẩm không tồn tại', 'error')
         return redirect(url_for('shop'))
-    
+
     return render_template('product_detail.html', product=product)
+
+def get_products_for_disease(disease_label):
+    """Return shop products related to a prediction label."""
+    label = (disease_label or '').lower()
+    products = [p for p in load_products() if p.get('status', 'active') == 'active']
+    if 'healthy' in label:
+        categories = {'fertilizer'}
+    elif any(term in label for term in ('spider', 'mite', 'curl')):
+        categories = {'pesticide'}
+    elif 'bacterial' in label:
+        categories = {'pesticide', 'fungicide'}
+    else:
+        categories = {'fungicide'}
+    return sorted(
+        [p for p in products if p.get('category') in categories],
+        key=lambda p: (p.get('rating_avg', 0), p.get('sold', 0)),
+        reverse=True
+    )[:4]
+
+@app.route('/api/products/recommendations', methods=['GET'])
+def api_product_recommendations():
+    disease = request.args.get('disease', '')
+    return {'ok': True, 'disease': disease, 'products': get_products_for_disease(disease)}
+
+def load_product_questions(product_id=None):
+    questions = []
+    if PRODUCT_QUESTIONS_FILE.exists():
+        with open(PRODUCT_QUESTIONS_FILE, 'r', encoding='utf-8') as f:
+            for line in f:
+                if line.strip():
+                    try:
+                        item = json.loads(line)
+                        if product_id is None or item.get('product_id') == product_id:
+                            questions.append(item)
+                    except json.JSONDecodeError:
+                        continue
+    return questions
+
+@app.route('/api/product/<int:product_id>/questions', methods=['GET'])
+def api_product_questions(product_id):
+    return {'ok': True, 'questions': load_product_questions(product_id)}
+
+@app.route('/api/product/<int:product_id>/questions', methods=['POST'])
+def api_add_product_question(product_id):
+    if 'user_id' not in session:
+        return {'ok': False, 'error': 'Vui lòng đăng nhập'}, 401
+    if not get_product_by_id(product_id):
+        return {'ok': False, 'error': 'Sản phẩm không tồn tại'}, 404
+    data = request.get_json(silent=True) or {}
+    question = (data.get('question') or '').strip()
+    if len(question) < 5:
+        return {'ok': False, 'error': 'Câu hỏi phải có ít nhất 5 ký tự'}, 400
+    item = {
+        'id': str(uuid4())[:8],
+        'product_id': product_id,
+        'user_id': session.get('user_id'),
+        'user_name': session.get('user_name', 'Người dùng'),
+        'question': question[:500],
+        'answer': '',
+        'created_at': datetime.utcnow().isoformat()
+    }
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    with open(PRODUCT_QUESTIONS_FILE, 'a', encoding='utf-8') as f:
+        f.write(json.dumps(item, ensure_ascii=False) + '\n')
+    return {'ok': True, 'question': item}
+
+@app.route('/api/product/<int:product_id>/stock-alert', methods=['POST'])
+def api_subscribe_stock_alert(product_id):
+    if 'user_id' not in session:
+        return {'ok': False, 'error': 'Vui lòng đăng nhập'}, 401
+    product = get_product_by_id(product_id)
+    if not product:
+        return {'ok': False, 'error': 'Sản phẩm không tồn tại'}, 404
+    alerts = []
+    if STOCK_ALERTS_FILE.exists():
+        with open(STOCK_ALERTS_FILE, 'r', encoding='utf-8') as f:
+            alerts = [json.loads(line) for line in f if line.strip()]
+    user_id = session.get('user_id')
+    if any(a.get('product_id') == product_id and a.get('user_id') == user_id and not a.get('notified_at') for a in alerts):
+        return {'ok': True, 'message': 'Bạn đã đăng ký nhận thông báo'}
+    alert = {'id': str(uuid4())[:8], 'product_id': product_id, 'user_id': user_id, 'created_at': datetime.utcnow().isoformat(), 'notified_at': None}
+    with open(STOCK_ALERTS_FILE, 'a', encoding='utf-8') as f:
+        f.write(json.dumps(alert, ensure_ascii=False) + '\n')
+    return {'ok': True, 'message': 'Đã đăng ký thông báo khi có hàng'}
+
+@app.route('/api/product/questions/<question_id>/answer', methods=['POST'])
+def api_answer_product_question(question_id):
+    if not session.get('is_admin'):
+        return {'ok': False, 'error': 'Chỉ admin mới có thể trả lời'}, 403
+    data = request.get_json(silent=True) or {}
+    answer = (data.get('answer') or '').strip()
+    if len(answer) < 2:
+        return {'ok': False, 'error': 'Câu trả lời quá ngắn'}, 400
+    questions = []
+    found = None
+    if PRODUCT_QUESTIONS_FILE.exists():
+        with open(PRODUCT_QUESTIONS_FILE, 'r', encoding='utf-8') as f:
+            for line in f:
+                if not line.strip():
+                    continue
+                try:
+                    item = json.loads(line)
+                    if item.get('id') == question_id:
+                        item['answer'] = answer[:1000]
+                        item['answered_at'] = datetime.utcnow().isoformat()
+                        found = item
+                    questions.append(item)
+                except json.JSONDecodeError:
+                    continue
+    if not found:
+        return {'ok': False, 'error': 'Không tìm thấy câu hỏi'}, 404
+    with open(PRODUCT_QUESTIONS_FILE, 'w', encoding='utf-8') as f:
+        for item in questions:
+            f.write(json.dumps(item, ensure_ascii=False) + '\n')
+    return {'ok': True, 'question': found}
+
+@app.route('/admin/product-questions')
+@requires_admin_auth
+def admin_product_questions():
+    questions = load_product_questions()
+    products_by_id = {product.get('id'): product for product in load_products()}
+    for question in questions:
+        question['product_name'] = products_by_id.get(question.get('product_id'), {}).get('name', 'Sản phẩm')
+    questions.sort(key=lambda item: item.get('created_at', ''), reverse=True)
+    return render_template('admin_product_questions.html', questions=questions)
+
+@app.route('/api/crops/<crop_id>/expense-from-product', methods=['POST'])
+def api_add_product_crop_expense(crop_id):
+    if 'user_id' not in session:
+        return {'ok': False, 'error': 'Vui lòng đăng nhập'}, 401
+    return api_add_crop_expense(crop_id)
 
 @app.route('/cart')
 def cart():
@@ -3762,11 +3835,11 @@ def cart():
 
     user = None
     addresses = []
-    
+
     if 'user_id' in session:
         user = get_user_by_email(session.get('user_email'))
         addresses = get_user_addresses(session.get('user_id'))
-    
+
     return render_template('cart.html', user=user, addresses=addresses)
 
 @app.route('/api/order/submit', methods=['POST'])
@@ -3774,15 +3847,26 @@ def submit_order():
     """Submit order"""
     try:
         data = request.get_json()
-        
+
         # Validate stock availability before creating order
         items = data.get('items', [])
         stock_errors = []
-        
+        normalized_items = []
+        subtotal = 0
+
         for item in items:
-            product = get_product_by_id(item['id'])
+            try:
+                quantity = int(item.get('quantity', 0))
+            except (TypeError, ValueError):
+                quantity = 0
+
+            if quantity <= 0:
+                stock_errors.append(f"{item.get('name', 'Sản phẩm')}: Số lượng không hợp lệ")
+                continue
+
+            product = get_product_by_id(item.get('id'))
             if not product:
-                stock_errors.append(f"{item['name']}: Sản phẩm không tồn tại")
+                stock_errors.append(f"{item.get('name', 'Sản phẩm')}: Sản phẩm không tồn tại")
                 continue
 
             variant_id = (item.get('variant_id') or '').strip() if isinstance(item.get('variant_id'), str) else item.get('variant_id')
@@ -3790,21 +3874,53 @@ def submit_order():
             variant = get_product_variant(product, variant_id=variant_id, variant_name=variant_name)
 
             if variant_id and not variant:
-                stock_errors.append(f"{item['name']}: Biến thể không tồn tại")
+                stock_errors.append(f"{product.get('name', 'Sản phẩm')}: Biến thể không tồn tại")
                 continue
 
             current_stock = get_product_available_stock(product, variant_id=variant_id, variant_name=variant_name)
-            item_label = f"{item['name']} ({variant.get('name')})" if variant else item['name']
-            if current_stock < item['quantity']:
+            item_label = f"{product.get('name', 'Sản phẩm')} ({variant.get('name')})" if variant else product.get('name', 'Sản phẩm')
+            if current_stock < quantity:
                 stock_errors.append(f"{item_label}: Chỉ còn {current_stock} sản phẩm")
-        
+                continue
+
+            unit_price = variant.get('price', product.get('price', 0)) if variant else product.get('price', 0)
+            try:
+                unit_price = float(unit_price)
+            except (TypeError, ValueError):
+                unit_price = 0
+            if unit_price < 0:
+                stock_errors.append(f"{item_label}: Giá sản phẩm không hợp lệ")
+                continue
+
+            normalized_item = dict(item)
+            normalized_item.update({
+                'id': product.get('id'),
+                'name': product.get('name', item.get('name', 'Sản phẩm')),
+                'quantity': quantity,
+                'price': unit_price,
+            })
+            if variant:
+                normalized_item['variant_id'] = variant.get('id')
+                normalized_item['variant_name'] = variant.get('name')
+            normalized_items.append(normalized_item)
+            subtotal += unit_price * quantity
+
         if stock_errors:
             return {
-                'ok': False, 
+                'ok': False,
                 'error': 'Một số sản phẩm không đủ hàng',
                 'details': stock_errors
             }, 400
-        
+
+        try:
+            shipping = max(0, float(data.get('shipping', 0)))
+            requested_discount = max(0, float(data.get('discount', 0)))
+        except (TypeError, ValueError):
+            return {'ok': False, 'error': 'Phí vận chuyển hoặc giảm giá không hợp lệ'}, 400
+
+        discount = min(requested_discount, subtotal + shipping)
+        total = max(0, subtotal + shipping - discount)
+
         order = {
             'id': str(uuid4())[:8],
             'user_id': session.get('user_id', ''),
@@ -3812,48 +3928,73 @@ def submit_order():
             'customer_phone': data.get('customer_phone', '').strip()[:20],
             'customer_address': data.get('customer_address', '').strip()[:500],
             'order_note': data.get('order_note', '').strip()[:500],
-            'items': items,
-            'subtotal': data.get('subtotal', 0),
-            'shipping': data.get('shipping', 0),
-            'discount': data.get('discount', 0),
+            'items': normalized_items,
+            'subtotal': subtotal,
+            'shipping': shipping,
+            'discount': discount,
             'coupon_code': data.get('coupon_code', ''),
-            'total': data.get('total', 0),
+            'total': total,
             'payment_method': data.get('payment_method', 'cod'),
             'status': 'pending',
+            'stock_reserved': True,
+            'stock_restored': False,
             'timestamp': datetime.utcnow().isoformat()
         }
-        
+
         # Decrement stock for each item
-        for item in items:
-            variant_id = (item.get('variant_id') or '').strip() if isinstance(item.get('variant_id'), str) else item.get('variant_id')
-            variant_name = (item.get('variant_name') or '').strip()
+        reserved_items = []
+        try:
+            for item in normalized_items:
+                variant_id = (item.get('variant_id') or '').strip() if isinstance(item.get('variant_id'), str) else item.get('variant_id')
+                variant_name = (item.get('variant_name') or '').strip()
 
-            update_product_stock(
-                item['id'],
-                -item['quantity'],
-                variant_id=variant_id,
-                variant_name=variant_name
-            )
-
-            # Check for low stock and alert admin
-            product = get_product_by_id(item['id'])
-            if product:
-                send_low_stock_alert(
-                    product,
+                updated_product = update_product_stock(
+                    item['id'],
+                    -item['quantity'],
                     variant_id=variant_id,
                     variant_name=variant_name
                 )
-        
+                if not updated_product:
+                    raise RuntimeError(f"Không thể giữ tồn kho cho sản phẩm {item['id']}")
+                reserved_items.append(item)
+
+                product = get_product_by_id(item['id'])
+                if product:
+                    send_low_stock_alert(
+                        product,
+                        variant_id=variant_id,
+                        variant_name=variant_name
+                    )
+        except Exception:
+            for item in reserved_items:
+                update_product_stock(
+                    item['id'],
+                    item['quantity'],
+                    variant_id=item.get('variant_id'),
+                    variant_name=item.get('variant_name')
+                )
+            raise
+
         # Save order
         orders_dir = BASE_DIR / 'data'
         orders_dir.mkdir(parents=True, exist_ok=True)
         orders_file = orders_dir / 'orders.jsonl'
-        
-        with open(orders_file, 'a', encoding='utf-8') as f:
-            f.write(json.dumps(order, ensure_ascii=False) + '\n')
-        
+
+        try:
+            with open(orders_file, 'a', encoding='utf-8') as f:
+                f.write(json.dumps(order, ensure_ascii=False) + '\n')
+        except Exception:
+            for item in reserved_items:
+                update_product_stock(
+                    item['id'],
+                    item['quantity'],
+                    variant_id=item.get('variant_id'),
+                    variant_name=item.get('variant_name')
+                )
+            raise
+
         app.logger.info(f'Order submitted: {order["id"]} - {order["customer_name"]}')
-        
+
         # Send order confirmation email
         user_email = session.get('user_email') if 'user_id' in session else None
         if user_email:
@@ -3862,7 +4003,7 @@ def submit_order():
                 app.logger.info(f'Order confirmation email sent to {user_email}')
             except Exception as e:
                 app.logger.error(f'Failed to send order confirmation email: {e}')
-        
+
         # Create in-app notification
         if 'user_id' in session and session.get('user_id') != 'admin':
             try:
@@ -3875,20 +4016,20 @@ def submit_order():
                 )
             except Exception as e:
                 app.logger.error(f'Failed to create order notification: {e}')
-        
+
         # Update user statistics if logged in
         if 'user_id' in session and session.get('user_id') != 'admin':
             user_id = session.get('user_id')
             user = get_user_by_id(user_id)
-            
+
             if user:
                 # Update spending and order count
                 total_spent = user.get('total_spent', 0) + order['total']
                 total_orders = user.get('total_orders', 0) + 1
-                
+
                 # Calculate new membership tier
                 new_tier, _, _ = calculate_membership_tier(total_spent)
-                
+
                 # Update user
                 updates = {
                     'total_spent': total_spent,
@@ -3896,11 +4037,11 @@ def submit_order():
                     'membership_tier': new_tier
                 }
                 update_user(user_id, updates)
-                
+
                 app.logger.info(f'Updated user {user_id}: spent={total_spent}, tier={new_tier}')
-        
+
         return {'ok': True, 'order_id': order['id']}
-        
+
     except Exception as e:
         app.logger.exception('Error submitting order')
         return {'ok': False, 'error': str(e)}, 500
@@ -3912,24 +4053,41 @@ def create_payment():
     """Create payment transaction"""
     try:
         data = request.get_json()
-        
+
         payment_method = data.get('payment_method', 'cod')
         order_id = data.get('order_id', '')
         amount = int(data.get('amount', 0))
         order_info = data.get('order_info', f'Thanh toán đơn hàng #{order_id}')
-        
+
         if not order_id or amount <= 0:
             return {'ok': False, 'error': 'Invalid order information'}, 400
-        
+
+        order = next((item for item in load_orders() if item.get('id') == order_id), None)
+        if not order:
+            return {'ok': False, 'error': 'Không tìm thấy đơn hàng'}, 404
+
+        session_user_id = session.get('user_id')
+        if session_user_id and session_user_id != 'admin' and order.get('user_id') not in ('', session_user_id):
+            return {'ok': False, 'error': 'Bạn không có quyền thanh toán đơn hàng này'}, 403
+
+        try:
+            order_total = int(round(float(order.get('total', 0))))
+        except (TypeError, ValueError):
+            return {'ok': False, 'error': 'Tổng tiền đơn hàng không hợp lệ'}, 400
+        if amount != order_total:
+            return {'ok': False, 'error': 'Số tiền thanh toán không khớp với đơn hàng'}, 400
+        if order.get('status') in ('paid', 'completed', 'cancelled'):
+            return {'ok': False, 'error': 'Đơn hàng không còn ở trạng thái thanh toán'}, 400
+
         # COD - no payment processing needed
         if payment_method == 'cod':
             return {'ok': True, 'payment_method': 'cod', 'order_id': order_id}
-        
+
         # VNPay payment
         elif payment_method == 'vnpay':
             if not vnpay_payment:
                 return {'ok': False, 'error': 'VNPay not configured'}, 500
-            
+
             try:
                 client_ip = get_client_ip(request)
                 payment_url = vnpay_payment.create_payment_url(
@@ -3938,10 +4096,10 @@ def create_payment():
                     order_desc=order_info,
                     ip_addr=client_ip
                 )
-                
+
                 app.logger.info(f'Created VNPay payment for order {order_id}: {amount} VND')
                 return {
-                    'ok': True, 
+                    'ok': True,
                     'payment_method': 'vnpay',
                     'payment_url': payment_url,
                     'order_id': order_id
@@ -3949,19 +4107,19 @@ def create_payment():
             except Exception as e:
                 app.logger.error(f'Error creating VNPay payment: {e}')
                 return {'ok': False, 'error': str(e)}, 500
-        
+
         # MoMo payment
         elif payment_method == 'momo':
             if not momo_payment:
                 return {'ok': False, 'error': 'MoMo not configured'}, 500
-            
+
             try:
                 success, result, response_data = momo_payment.create_payment_url(
                     order_id=order_id,
                     amount=amount,
                     order_info=order_info
                 )
-                
+
                 if success:
                     app.logger.info(f'Created MoMo payment for order {order_id}: {amount} VND')
                     return {
@@ -3973,14 +4131,14 @@ def create_payment():
                 else:
                     app.logger.error(f'MoMo payment creation failed: {result}')
                     return {'ok': False, 'error': result}, 500
-                    
+
             except Exception as e:
                 app.logger.error(f'Error creating MoMo payment: {e}')
                 return {'ok': False, 'error': str(e)}, 500
-        
+
         else:
             return {'ok': False, 'error': 'Invalid payment method'}, 400
-            
+
     except Exception as e:
         app.logger.exception('Error creating payment')
         return {'ok': False, 'error': str(e)}, 500
@@ -3993,25 +4151,29 @@ def vnpay_callback():
         if not vnpay_payment:
             flash('Hệ thống thanh toán VNPay chưa được cấu hình', 'error')
             return redirect(url_for('cart'))
-        
+
         # Get all query parameters
         params = dict(request.args)
-        
+
         # Verify payment
         is_valid, message, payment_data = vnpay_payment.verify_payment(params)
-        
+
         if is_valid:
             order_id = payment_data.get('order_id')
             amount = payment_data.get('amount')
-            
+
             # Update order status
-            update_order_status(order_id, 'paid', {
+            payment_applied = update_order_status(order_id, 'paid', {
                 'payment_method': 'vnpay',
                 'transaction_id': payment_data.get('transaction_no'),
                 'bank_code': payment_data.get('bank_code'),
                 'paid_at': payment_data.get('pay_date')
             })
-            
+
+            if not payment_applied:
+                app.logger.info(f'VNPay callback already processed: order={order_id}')
+                return render_template('payment_success.html', order_id=order_id, amount=amount, payment_method='VNPay', datetime=datetime)
+
             # Send payment success email
             if 'user_email' in session:
                 try:
@@ -4023,7 +4185,7 @@ def vnpay_callback():
                     })
                 except Exception as e:
                     app.logger.error(f'Failed to send payment success email: {e}')
-            
+
             # Create in-app notification
             if 'user_id' in session and session.get('user_id') != 'admin':
                 try:
@@ -4034,28 +4196,28 @@ def vnpay_callback():
                         notification_type='success',
                         link='/profile'
                     )
-                    
+
                     # Award points for purchase (10 points per 10,000 VND)
                     points_earned = max(1, int(amount / 10000) * 10)
-                    add_points(session['user_id'], points_earned, 'order', 
+                    add_points(session['user_id'], points_earned, 'order',
                              f'Mua hàng #{order_id} - {amount:,.0f}đ')
                     user = get_user_by_id(session['user_id'])
                     if user:
                         session['user_points'] = user.get('points', 0)
-                    
+
                 except Exception as e:
                     app.logger.error(f'Failed to create payment notification: {e}')
-            
+
             app.logger.info(f'VNPay payment successful: order={order_id}, amount={amount}')
             flash(f'Thanh toán thành công! Đơn hàng #{order_id} đã được xác nhận.', 'success')
-            return render_template('payment_success.html', 
-                                 order_id=order_id, 
+            return render_template('payment_success.html',
+                                 order_id=order_id,
                                  amount=amount,
                                  payment_method='VNPay',
                                  datetime=datetime)
         else:
             app.logger.warning(f'VNPay payment failed: {message}')
-            
+
             # Send payment failed email
             if 'user_email' in session:
                 try:
@@ -4063,12 +4225,12 @@ def vnpay_callback():
                     send_payment_failed_email(session['user_email'], order_id, message)
                 except Exception as e:
                     app.logger.error(f'Failed to send payment failed email: {e}')
-            
+
             flash(f'Thanh toán thất bại: {message}', 'error')
-            return render_template('payment_failed.html', 
+            return render_template('payment_failed.html',
                                  error=message,
                                  payment_method='VNPay')
-            
+
     except Exception as e:
         app.logger.exception('Error processing VNPay callback')
         flash('Có lỗi xảy ra khi xử lý thanh toán', 'error')
@@ -4082,25 +4244,29 @@ def momo_callback():
         if not momo_payment:
             flash('Hệ thống thanh toán MoMo chưa được cấu hình', 'error')
             return redirect(url_for('cart'))
-        
+
         # Get all query parameters
         params = dict(request.args)
-        
+
         # Verify payment
         is_valid, message, payment_data = momo_payment.verify_payment(params)
-        
+
         if is_valid:
             order_id = payment_data.get('order_id')
             amount = payment_data.get('amount')
-            
+
             # Update order status
-            update_order_status(order_id, 'paid', {
+            payment_applied = update_order_status(order_id, 'paid', {
                 'payment_method': 'momo',
                 'transaction_id': payment_data.get('transaction_id'),
                 'pay_type': payment_data.get('pay_type'),
                 'paid_at': payment_data.get('response_time')
             })
-            
+
+            if not payment_applied:
+                app.logger.info(f'MoMo callback already processed: order={order_id}')
+                return render_template('payment_success.html', order_id=order_id, amount=amount, payment_method='MoMo', datetime=datetime)
+
             # Send payment success email
             if 'user_email' in session:
                 try:
@@ -4112,7 +4278,7 @@ def momo_callback():
                     })
                 except Exception as e:
                     app.logger.error(f'Failed to send payment success email: {e}')
-            
+
             # Create in-app notification
             if 'user_id' in session and session.get('user_id') != 'admin':
                 try:
@@ -4123,18 +4289,18 @@ def momo_callback():
                         notification_type='success',
                         link='/profile'
                     )
-                    
+
                     # Award points for purchase (10 points per 10,000 VND)
                     points_earned = max(1, int(amount / 10000) * 10)
-                    add_points(session['user_id'], points_earned, 'order', 
+                    add_points(session['user_id'], points_earned, 'order',
                              f'Mua hàng #{order_id} - {amount:,.0f}đ')
                     user = get_user_by_id(session['user_id'])
                     if user:
                         session['user_points'] = user.get('points', 0)
-                    
+
                 except Exception as e:
                     app.logger.error(f'Failed to create payment notification: {e}')
-            
+
             app.logger.info(f'MoMo payment successful: order={order_id}, amount={amount}')
             flash(f'Thanh toán thành công! Đơn hàng #{order_id} đã được xác nhận.', 'success')
             return render_template('payment_success.html',
@@ -4144,7 +4310,7 @@ def momo_callback():
                                  datetime=datetime)
         else:
             app.logger.warning(f'MoMo payment failed: {message}')
-            
+
             # Send payment failed email
             if 'user_email' in session:
                 try:
@@ -4152,12 +4318,12 @@ def momo_callback():
                     send_payment_failed_email(session['user_email'], order_id, message)
                 except Exception as e:
                     app.logger.error(f'Failed to send payment failed email: {e}')
-            
+
             flash(f'Thanh toán thất bại: {message}', 'error')
             return render_template('payment_failed.html',
                                  error=message,
                                  payment_method='MoMo')
-            
+
     except Exception as e:
         app.logger.exception('Error processing MoMo callback')
         flash('Có lỗi xảy ra khi xử lý thanh toán', 'error')
@@ -4170,30 +4336,30 @@ def momo_ipn():
     try:
         if not momo_payment:
             return {'ok': False, 'error': 'MoMo not configured'}, 500
-        
+
         # Get POST data
         params = request.get_json() or {}
-        
+
         # Verify payment
         is_valid, message, payment_data = momo_payment.verify_payment(params)
-        
+
         if is_valid:
             order_id = payment_data.get('order_id')
-            
+
             # Update order status
-            update_order_status(order_id, 'paid', {
+            payment_applied = update_order_status(order_id, 'paid', {
                 'payment_method': 'momo',
                 'transaction_id': payment_data.get('transaction_id'),
                 'pay_type': payment_data.get('pay_type'),
                 'paid_at': payment_data.get('response_time')
             })
-            
+
             app.logger.info(f'MoMo IPN processed: order={order_id}')
-            return {'ok': True, 'message': 'Success'}, 200
+            return {'ok': True, 'message': 'Already processed' if not payment_applied else 'Success'}, 200
         else:
             app.logger.warning(f'Invalid MoMo IPN: {message}')
             return {'ok': False, 'error': message}, 400
-            
+
     except Exception as e:
         app.logger.exception('Error processing MoMo IPN')
         return {'ok': False, 'error': str(e)}, 500
@@ -4205,30 +4371,39 @@ def update_order_status(order_id: str, status: str, payment_info: Dict = None):
         orders_file = BASE_DIR / 'data' / 'orders.jsonl'
         if not orders_file.exists():
             return False
-        
+
         # Read all orders
         orders = []
+        changed = False
+        found = False
         with open(orders_file, 'r', encoding='utf-8') as f:
             for line in f:
                 try:
                     order = json.loads(line.strip())
                     if order.get('id') == order_id:
-                        order['status'] = status
-                        if payment_info:
-                            order['payment_info'] = payment_info
-                            order['paid_at'] = datetime.utcnow().isoformat()
+                        found = True
+                        if order.get('status') != status:
+                            order['status'] = status
+                            changed = True
+                            if payment_info:
+                                order['payment_info'] = payment_info
+                                order['paid_at'] = datetime.utcnow().isoformat()
                     orders.append(order)
                 except json.JSONDecodeError:
                     continue
-        
+
         # Write back all orders
         with open(orders_file, 'w', encoding='utf-8') as f:
             for order in orders:
                 f.write(json.dumps(order, ensure_ascii=False) + '\n')
-        
-        app.logger.info(f'Updated order {order_id} status to {status}')
-        return True
-        
+
+        if not found:
+            return False
+        app.logger.info(
+            f"{'Updated' if changed else 'Ignored duplicate'} order {order_id} status to {status}"
+        )
+        return changed
+
     except Exception as e:
         app.logger.error(f'Error updating order status: {e}')
         return False
@@ -4365,7 +4540,7 @@ def process_makeup_checkin(user_id):
         # Count makeup checkings this month
         makeup_count = user.get('makeup_checkins_this_month', 0)
         month_key = user.get('makeup_checkins_month', '')
-        
+
         # Reset counter if month changed
         if month_key != current_month:
             makeup_count = 0
@@ -4463,6 +4638,7 @@ def create_user(email, password, full_name):
             'full_name': full_name,
             'phone': '',
             'created_at': datetime.utcnow().isoformat(),
+            'is_active': True,
             # Membership & Wallet
             'membership_tier': 'bronze',  # bronze, silver, gold, platinum, diamond
             'wallet_balance': 0,  # Số dư ví
@@ -4481,7 +4657,7 @@ def create_user(email, password, full_name):
         }
 
         _append_jsonl_record(USERS_FILE, user)
-        
+
         return user
     except Exception:
         app.logger.exception('Error creating user')
@@ -4496,10 +4672,10 @@ def update_user_field(user_id, field, value):
             if user.get('id') == user_id:
                 user[field] = value
                 updated = True
-        
+
         if updated:
             save_users(users)
-        
+
         return updated
     except Exception:
         app.logger.exception('Error updating user field')
@@ -4514,10 +4690,10 @@ def update_user(user_id, updates):
             if user.get('id') == user_id:
                 user.update(updates)
                 updated = True
-        
+
         if updated:
             save_users(users)
-        
+
         return updated
     except Exception:
         app.logger.exception('Error updating user')
@@ -4583,7 +4759,7 @@ def add_voucher_to_user(user_id, voucher_code, voucher_value, source):
         user = get_user_by_id(user_id)
         if not user:
             return False
-        
+
         vouchers = user.get('vouchers', [])
         voucher = {
             'code': voucher_code,
@@ -4594,7 +4770,7 @@ def add_voucher_to_user(user_id, voucher_code, voucher_value, source):
             'expires_at': (datetime.utcnow() + timedelta(days=30)).isoformat()
         }
         vouchers.append(voucher)
-        
+
         return update_user_field(user_id, 'vouchers', vouchers)
     except Exception:
         app.logger.exception('Error adding voucher to user')
@@ -4617,7 +4793,7 @@ def get_user_statistics(user_id):
         user = get_user_by_id(user_id)
         if not user:
             return None
-        
+
         # Ensure all fields exist
         user.setdefault('membership_tier', 'bronze')
         user.setdefault('wallet_balance', 0)
@@ -4628,13 +4804,13 @@ def get_user_statistics(user_id):
         user.setdefault('total_predictions', 0)
         user.setdefault('quiz_completed', 0)
         user.setdefault('memory_completed', 0)
-        
+
         # Get actual wallet data
         wallet = get_user_wallet(user_id)
-        
+
         # Get referral info
         referral_info = get_user_referral_info(user_id)
-        
+
         # Get checkin info
         last_checkin = user.get('last_checkin')
         last_checkin_date = None
@@ -4643,25 +4819,25 @@ def get_user_statistics(user_id):
                 last_checkin_date = datetime.fromisoformat(last_checkin).date()
             except ValueError:
                 pass
-        
+
         today = datetime.now().date()
         can_checkin_today = last_checkin_date != today
-        
+
         # Calculate membership info
         tier, tier_name, tier_color = calculate_membership_tier(user['total_spent'])
         benefits = get_membership_benefits(tier)
-        
+
         # Count active vouchers
-        active_vouchers = [v for v in user['vouchers'] if not v.get('used', False) and 
+        active_vouchers = [v for v in user['vouchers'] if not v.get('used', False) and
                           datetime.fromisoformat(v.get('expires_at', '2000-01-01')) > datetime.utcnow()]
-        
+
         # Calculate progress to next tier
         progress_pct = 0
         remaining = 0
         if benefits['next_tier']:
             progress_pct = min(100, (user['total_spent'] / benefits['next_amount']) * 100)
             remaining = max(0, benefits['next_amount'] - user['total_spent'])
-        
+
         stats = {
             'user': user,
             'membership': {
@@ -4700,7 +4876,7 @@ def get_user_statistics(user_id):
                 'total_checkin_days': user.get('total_checkin_days', 0)
             }
         }
-        
+
         return stats
     except Exception:
         app.logger.exception('Error getting user statistics')
@@ -4731,7 +4907,7 @@ def save_address(user_id, address_data):
             'is_default': address_data.get('is_default', False),
             'created_at': datetime.utcnow().isoformat()
         }
-        
+
         # If this is default, unset other defaults
         if address['is_default']:
             addresses = _load_jsonl_records(ADDRESSES_FILE)
@@ -4741,7 +4917,7 @@ def save_address(user_id, address_data):
             _write_jsonl_records(ADDRESSES_FILE, addresses)
 
         _append_jsonl_record(ADDRESSES_FILE, address)
-        
+
         return address
     except Exception:
         app.logger.exception('Error saving address')
@@ -4754,6 +4930,16 @@ def login_required(f):
         if 'user_id' not in session:
             flash('Vui lòng đăng nhập để tiếp tục', 'warning')
             return redirect(url_for('login', next=request.url))
+        if not session.get('is_admin'):
+            user = get_user_by_id(session['user_id'])
+            if user and user.get('is_active', True) is False:
+                session.clear()
+                reason = user.get('deactivation_reason', '').strip()
+                message = 'Tài khoản của bạn hiện đã bị vô hiệu hóa'
+                if reason:
+                    message += f' do {reason}.'
+                flash(message, 'error')
+                return redirect(url_for('login'))
         return f(*args, **kwargs)
     return decorated_function
 
@@ -4766,56 +4952,56 @@ def register():
         confirm_password = request.form.get('confirm_password', '')
         full_name = request.form.get('full_name', '').strip()
         referral_code = request.form.get('referral_code', '').strip().upper()
-        
+
         # Validation
         if not email or not password or not full_name:
             flash('Vui lòng điền đầy đủ thông tin', 'error')
             return redirect(url_for('register'))
-        
+
         if password != confirm_password:
             flash('Mật khẩu xác nhận không khớp', 'error')
             return redirect(url_for('register'))
-        
+
         if len(password) < 6:
             flash('Mật khẩu phải có ít nhất 6 ký tự', 'error')
             return redirect(url_for('register'))
-        
+
         # Check if email exists
         if get_user_by_email(email):
             flash('Email đã được sử dụng', 'error')
             return redirect(url_for('register'))
-        
+
         # Create user
         user = create_user(email, password, full_name)
         if user:
             user_id = user['id']
-            
+
             # Apply referral code if provided
             if referral_code:
                 try:
                     apply_referral_code(user_id, referral_code)
                 except Exception as e:
                     app.logger.error(f'Error applying referral code: {e}')
-            
+
             # Initialize user's referral info
             try:
                 get_user_referral_info(user_id)
             except Exception as e:
                 app.logger.error(f'Error initializing referral info: {e}')
-            
+
             # Send welcome email
             try:
                 send_welcome_email(email, full_name)
                 app.logger.info(f'Welcome email sent to {email}')
             except Exception as e:
                 app.logger.error(f'Failed to send welcome email: {e}')
-            
+
             flash('Đăng ký thành công! Vui lòng đăng nhập để tiếp tục.', 'success')
             return redirect(url_for('login'))
         else:
             flash('Có lỗi xảy ra. Vui lòng thử lại!', 'error')
             return redirect(url_for('register'))
-    
+
     # Get referral code from URL if present
     referral_code_param = request.args.get('ref', '')
     return render_template('register.html', referral_code=referral_code_param)
@@ -4826,11 +5012,11 @@ def login():
     if request.method == 'POST':
         email = request.form.get('email', '').strip()
         password = request.form.get('password', '')
-        
+
         if not email or not password:
             flash('Vui lòng điền đầy đủ thông tin', 'error')
             return redirect(url_for('login'))
-        
+
         # Check if admin login (case-insensitive)
         if email.lower() == ADMIN_USERNAME.lower() and password == ADMIN_PASSWORD:
             session['user_id'] = 'admin'
@@ -4839,9 +5025,17 @@ def login():
             session['is_admin'] = True
             flash('Đăng nhập quản trị viên thành công!', 'success')
             return redirect(url_for('admin_feedback'))
-        
+
         # Check regular user (convert email to lowercase for DB lookup)
         user = get_user_by_email(email.lower())
+        if user and user.get('is_active', True) is False:
+            reason = user.get('deactivation_reason', '').strip()
+            message = 'Tài khoản của bạn hiện đã bị vô hiệu hóa'
+            if reason:
+                message += f' do {reason}.'
+            flash(message, 'error')
+            return redirect(url_for('login'))
+
         if user and user['password'] == hash_password(password):
             session['user_id'] = user['id']
             session['user_email'] = user['email']
@@ -4851,7 +5045,7 @@ def login():
             session['daily_checkin_prompt'] = True
 
             flash('Đăng nhập thành công!', 'success')
-            
+
             # Redirect to next page or profile
             next_page = request.args.get('next')
             if next_page:
@@ -4860,7 +5054,7 @@ def login():
         else:
             flash('Email hoặc mật khẩu không đúng', 'error')
             return redirect(url_for('login'))
-    
+
     return render_template('login.html')
 
 @app.route('/logout')
@@ -4894,16 +5088,16 @@ def profile():
             stats=stats,
             daily_checkin_popup=None
         )
-    
+
     user_id = session.get('user_id')
     user = get_user_by_email(session.get('user_email'))
-    
+
     # Get comprehensive user statistics
     stats = get_user_statistics(user_id)
-    
+
     # Get addresses
     addresses = get_user_addresses(user_id)
-    
+
     # Get user orders
     orders = []
     try:
@@ -4931,7 +5125,7 @@ def profile():
                 order_return_requests[order_id] = req
     except Exception:
         app.logger.exception('Error loading return requests')
-    
+
     daily_checkin_popup = session.pop('daily_checkin_popup', None)
     if not daily_checkin_popup and session.pop('daily_checkin_prompt', False):
         checkin_stats = (stats or {}).get('checkin', {})
@@ -4960,7 +5154,7 @@ def add_address():
     try:
         data = request.get_json()
         address = save_address(session.get('user_id'), data)
-        
+
         if address:
             return {'ok': True, 'address': address}
         else:
@@ -4982,7 +5176,7 @@ def delete_address(address_id):
             if addr.get('id') != address_id or addr.get('user_id') != session.get('user_id')
         ]
         _write_jsonl_records(ADDRESSES_FILE, addresses)
-        
+
         return {'ok': True}
     except Exception as e:
         app.logger.exception('Error deleting address')
@@ -4990,13 +5184,13 @@ def delete_address(address_id):
 
 # ==================== In-App Notifications ====================
 
-def create_notification(user_id: str, title: str, message: str, 
+def create_notification(user_id: str, title: str, message: str,
                        notification_type: str = 'info', link: str = None):
     """Create in-app notification for user"""
     try:
         notifications_file = BASE_DIR / 'data' / 'notifications.jsonl'
         notifications_file.parent.mkdir(parents=True, exist_ok=True)
-        
+
         notification = {
             'id': str(uuid4())[:8],
             'user_id': user_id,
@@ -5007,10 +5201,10 @@ def create_notification(user_id: str, title: str, message: str,
             'read': False,
             'timestamp': datetime.utcnow().isoformat()
         }
-        
+
         with open(notifications_file, 'a', encoding='utf-8') as f:
             f.write(json.dumps(notification, ensure_ascii=False) + '\n')
-        
+
         app.logger.info(f'Notification created for user {user_id}: {title}')
         return notification
     except Exception as e:
@@ -5024,7 +5218,7 @@ def get_user_notifications(user_id: str, unread_only: bool = False, limit: int =
         notifications_file = BASE_DIR / 'data' / 'notifications.jsonl'
         if not notifications_file.exists():
             return []
-        
+
         notifications = []
         with open(notifications_file, 'r', encoding='utf-8') as f:
             for line in f:
@@ -5036,10 +5230,10 @@ def get_user_notifications(user_id: str, unread_only: bool = False, limit: int =
                         notifications.append(notif)
                 except json.JSONDecodeError:
                     continue
-        
+
         # Sort by timestamp descending
         notifications.sort(key=lambda x: x.get('timestamp', ''), reverse=True)
-        
+
         # Limit results
         return notifications[:limit]
     except Exception as e:
@@ -5053,10 +5247,10 @@ def mark_notification_read(notification_id: str, user_id: str):
         notifications_file = BASE_DIR / 'data' / 'notifications.jsonl'
         if not notifications_file.exists():
             return False
-        
+
         notifications = []
         updated = False
-        
+
         with open(notifications_file, 'r', encoding='utf-8') as f:
             for line in f:
                 try:
@@ -5067,12 +5261,12 @@ def mark_notification_read(notification_id: str, user_id: str):
                     notifications.append(notif)
                 except json.JSONDecodeError:
                     continue
-        
+
         if updated:
             with open(notifications_file, 'w', encoding='utf-8') as f:
                 for notif in notifications:
                     f.write(json.dumps(notif, ensure_ascii=False) + '\n')
-        
+
         return updated
     except Exception as e:
         app.logger.error(f'Error marking notification read: {e}')
@@ -5085,10 +5279,10 @@ def mark_all_notifications_read(user_id: str):
         notifications_file = BASE_DIR / 'data' / 'notifications.jsonl'
         if not notifications_file.exists():
             return False
-        
+
         notifications = []
         updated = False
-        
+
         with open(notifications_file, 'r', encoding='utf-8') as f:
             for line in f:
                 try:
@@ -5099,12 +5293,12 @@ def mark_all_notifications_read(user_id: str):
                     notifications.append(notif)
                 except json.JSONDecodeError:
                     continue
-        
+
         if updated:
             with open(notifications_file, 'w', encoding='utf-8') as f:
                 for notif in notifications:
                     f.write(json.dumps(notif, ensure_ascii=False) + '\n')
-        
+
         return updated
     except Exception as e:
         app.logger.error(f'Error marking all notifications read: {e}')
@@ -5116,13 +5310,13 @@ def get_notifications():
     """Get user notifications"""
     if 'user_id' not in session:
         return {'ok': False, 'error': 'Not logged in'}, 401
-    
+
     user_id = session['user_id']
     unread_only = request.args.get('unread_only', 'false').lower() == 'true'
-    
+
     notifications = get_user_notifications(user_id, unread_only=unread_only)
     unread_count = len([n for n in notifications if not n.get('read')])
-    
+
     return {
         'ok': True,
         'notifications': notifications,
@@ -5135,10 +5329,10 @@ def mark_notification_as_read(notification_id):
     """Mark notification as read"""
     if 'user_id' not in session:
         return {'ok': False, 'error': 'Not logged in'}, 401
-    
+
     user_id = session['user_id']
     success = mark_notification_read(notification_id, user_id)
-    
+
     return {'ok': success}
 
 
@@ -5147,10 +5341,10 @@ def mark_all_as_read():
     """Mark all notifications as read"""
     if 'user_id' not in session:
         return {'ok': False, 'error': 'Not logged in'}, 401
-    
+
     user_id = session['user_id']
     success = mark_all_notifications_read(user_id)
-    
+
     return {'ok': success}
 
 
@@ -5163,15 +5357,15 @@ def validate_coupon():
         data = request.get_json()
         coupon_code = data.get('code', '').strip().upper()
         order_total = data.get('order_total', 0)
-        
+
         if not coupon_code:
             return {'ok': False, 'error': 'Vui lòng nhập mã giảm giá'}, 400
-        
+
         # Load coupons
         coupons_file = BASE_DIR / 'data' / 'coupons.jsonl'
         if not coupons_file.exists():
             return {'ok': False, 'error': 'Mã giảm giá không tồn tại'}, 404
-        
+
         coupon = None
         with open(coupons_file, 'r', encoding='utf-8') as f:
             for line in f:
@@ -5180,28 +5374,28 @@ def validate_coupon():
                     if c['code'].upper() == coupon_code:
                         coupon = c
                         break
-        
+
         if not coupon:
             return {'ok': False, 'error': 'Mã giảm giá không hợp lệ'}, 404
-        
+
         # Check expiry
         from datetime import datetime
         if 'expires' in coupon:
             expires = datetime.fromisoformat(coupon['expires'])
             if datetime.now() > expires:
                 return {'ok': False, 'error': 'Mã giảm giá đã hết hạn'}, 400
-        
+
         # Check usage limit
         if coupon.get('used_count', 0) >= coupon.get('usage_limit', 9999):
             return {'ok': False, 'error': 'Mã giảm giá đã hết lượt sử dụng'}, 400
-        
+
         # Check minimum order
         if order_total < coupon.get('min_order', 0):
             return {
-                'ok': False, 
+                'ok': False,
                 'error': f'Đơn hàng tối thiểu {coupon["min_order"]:,.0f}đ để sử dụng mã này'
             }, 400
-        
+
         # Calculate discount
         discount_amount = 0
         if coupon['discount_type'] == 'percent':
@@ -5212,7 +5406,7 @@ def validate_coupon():
         elif coupon['discount_type'] == 'shipping':
             # This will be handled separately for shipping fee
             discount_amount = coupon['discount_value']
-        
+
         return {
             'ok': True,
             'coupon': {
@@ -5224,7 +5418,7 @@ def validate_coupon():
                 'description': coupon.get('description', '')
             }
         }
-        
+
     except Exception as e:
         app.logger.error(f'Error validating coupon: {e}')
         return {'ok': False, 'error': 'Lỗi khi kiểm tra mã giảm giá'}, 500
@@ -5395,7 +5589,7 @@ def load_products():
     """Load all products from database"""
     products = []
     products_file = BASE_DIR / 'data' / 'products.jsonl'
-    
+
     if products_file.exists():
         with open(products_file, 'r', encoding='utf-8') as f:
             for line in f:
@@ -5405,7 +5599,7 @@ def load_products():
                     except json.JSONDecodeError:
                         continue
                     products.append(normalize_product_inventory(product))
-    
+
     return products
 
 def get_product_by_id(product_id):
@@ -5421,7 +5615,7 @@ def save_product(product_data):
     products = load_products()
     products_file = BASE_DIR / 'data' / 'products.jsonl'
     product_data = normalize_product_inventory(product_data)
-    
+
     # Check if updating existing product
     product_id = product_data.get('id')
     if product_id:
@@ -5431,21 +5625,21 @@ def save_product(product_data):
         max_id = max([p['id'] for p in products], default=0)
         product_data['id'] = max_id + 1
         product_data['created_at'] = datetime.utcnow().isoformat()
-    
+
     products.append(product_data)
-    
+
     # Save back to file
     with open(products_file, 'w', encoding='utf-8') as f:
         for product in products:
             f.write(json.dumps(product, ensure_ascii=False) + '\n')
-    
+
     return product_data
 
 def delete_product(product_id):
     """Delete product"""
     products = load_products()
     products = [p for p in products if p['id'] != int(product_id)]
-    
+
     products_file = BASE_DIR / 'data' / 'products.jsonl'
     with open(products_file, 'w', encoding='utf-8') as f:
         for product in products:
@@ -5456,6 +5650,7 @@ def update_product_stock(product_id, quantity_change, variant_id=None, variant_n
     product = get_product_by_id(product_id)
     if product:
         variant = get_product_variant(product, variant_id=variant_id, variant_name=variant_name)
+        previous_stock = get_product_available_stock(product, variant_id=variant_id, variant_name=variant_name)
 
         if variant:
             variant['stock'] = max(0, int(variant.get('stock', 0)) + quantity_change)
@@ -5470,8 +5665,44 @@ def update_product_stock(product_id, quantity_change, variant_id=None, variant_n
 
         product['sold'] = product.get('sold', 0) + abs(quantity_change) if quantity_change < 0 else product.get('sold', 0)
         save_product(product)
+        current_stock = get_product_available_stock(product, variant_id=variant_id, variant_name=variant_name)
+        if previous_stock <= 0 < current_stock:
+            notify_stock_alert_subscribers(product_id, product.get('name', 'Sản phẩm'))
         return product
     return None
+
+def notify_stock_alert_subscribers(product_id, product_name):
+    """Notify users who asked to be alerted when a product returns to stock."""
+    if not STOCK_ALERTS_FILE.exists():
+        return
+    alerts = []
+    changed = False
+    with open(STOCK_ALERTS_FILE, 'r', encoding='utf-8') as f:
+        for line in f:
+            if not line.strip():
+                continue
+            try:
+                alert = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if alert.get('product_id') == product_id and not alert.get('notified_at'):
+                try:
+                    create_notification(
+                        user_id=alert['user_id'],
+                        title='🔔 Sản phẩm đã có hàng',
+                        message=f'{product_name} đã có hàng trở lại.',
+                        notification_type='info',
+                        link=f'/product/{product_id}'
+                    )
+                except Exception as error:
+                    app.logger.warning(f'Cannot notify stock subscriber: {error}')
+                alert['notified_at'] = datetime.utcnow().isoformat()
+                changed = True
+            alerts.append(alert)
+    if changed:
+        with open(STOCK_ALERTS_FILE, 'w', encoding='utf-8') as f:
+            for alert in alerts:
+                f.write(json.dumps(alert, ensure_ascii=False) + '\n')
 
 def send_low_stock_alert(product, variant_id=None, variant_name=None):
     """Send low stock alert to all admins for product or variant."""
@@ -5498,13 +5729,13 @@ def send_low_stock_alert(product, variant_id=None, variant_name=None):
 
         if stock >= LOW_STOCK_THRESHOLD:
             return
-        
+
         # Find all admin users
         users = load_users()
         admin_users = [u for u in users if u.get('is_admin', False)]
 
         item_label = f'{product["name"]} - {variant.get("name")}' if variant else product['name']
-        
+
         for admin in admin_users:
             create_notification(
                 user_id=admin['id'],
@@ -5530,17 +5761,17 @@ def api_get_products():
     """API to get products with filters"""
     try:
         products = load_products()
-        
+
         # Filter by category
         category = request.args.get('category')
         if category and category != 'all':
             products = [p for p in products if p['category'] == category]
-        
+
         # Filter by status
         status = request.args.get('status', 'active')
         if status != 'all':
             products = [p for p in products if p.get('status', 'active') == status]
-        
+
         # Sort
         sort_by = request.args.get('sort', 'name')
         if sort_by == 'price_asc':
@@ -5551,7 +5782,7 @@ def api_get_products():
             products = sorted(products, key=lambda x: x.get('rating_avg', 0), reverse=True)
         elif sort_by == 'sold':
             products = sorted(products, key=lambda x: x.get('sold', 0), reverse=True)
-        
+
         return {'ok': True, 'products': products}
     except Exception as e:
         app.logger.error(f'Error loading products: {e}')
@@ -5564,13 +5795,13 @@ def load_wishlists():
     """Load all wishlists"""
     wishlists = []
     wishlists_file = BASE_DIR / 'data' / 'wishlists.jsonl'
-    
+
     if wishlists_file.exists():
         with open(wishlists_file, 'r', encoding='utf-8') as f:
             for line in f:
                 if line.strip():
                     wishlists.append(json.loads(line))
-    
+
     return wishlists
 
 def get_user_wishlist(user_id):
@@ -5579,7 +5810,7 @@ def get_user_wishlist(user_id):
     for wishlist in wishlists:
         if wishlist['user_id'] == user_id:
             return wishlist
-    
+
     # Create new wishlist if doesn't exist
     return {
         'user_id': user_id,
@@ -5592,24 +5823,24 @@ def save_wishlist(wishlist_data):
     """Save or update user's wishlist"""
     wishlists = load_wishlists()
     wishlists_file = BASE_DIR / 'data' / 'wishlists.jsonl'
-    
+
     user_id = wishlist_data['user_id']
     wishlists = [w for w in wishlists if w['user_id'] != user_id]
-    
+
     wishlist_data['updated_at'] = datetime.utcnow().isoformat()
     wishlists.append(wishlist_data)
-    
+
     with open(wishlists_file, 'w', encoding='utf-8') as f:
         for wishlist in wishlists:
             f.write(json.dumps(wishlist, ensure_ascii=False) + '\n')
-    
+
     return wishlist_data
 
 def add_to_wishlist(user_id, product_id):
     """Add product to user's wishlist"""
     wishlist = get_user_wishlist(user_id)
     product_id = int(product_id)
-    
+
     if product_id not in wishlist['product_ids']:
         wishlist['product_ids'].append(product_id)
         save_wishlist(wishlist)
@@ -5620,7 +5851,7 @@ def remove_from_wishlist(user_id, product_id):
     """Remove product from user's wishlist"""
     wishlist = get_user_wishlist(user_id)
     product_id = int(product_id)
-    
+
     if product_id in wishlist['product_ids']:
         wishlist['product_ids'].remove(product_id)
         save_wishlist(wishlist)
@@ -5637,14 +5868,14 @@ def api_get_wishlist():
 
         user_id = session.get('user_id')
         wishlist = get_user_wishlist(user_id)
-        
+
         # Get full product details for each wishlist item
         products = []
         for product_id in wishlist['product_ids']:
             product = get_product_by_id(product_id)
             if product and product.get('status') == 'active':
                 products.append(product)
-        
+
         return {'ok': True, 'products': products, 'count': len(products)}
     except Exception as e:
         app.logger.error(f'Error loading wishlist: {e}')
@@ -5659,14 +5890,14 @@ def api_add_to_wishlist(product_id):
             return {'ok': False, 'error': 'Admin không có quyền truy cập chức năng này'}, 403
 
         user_id = session.get('user_id')
-        
+
         # Check if product exists
         product = get_product_by_id(product_id)
         if not product:
             return {'ok': False, 'error': 'Sản phẩm không tồn tại'}, 404
-        
+
         success = add_to_wishlist(user_id, product_id)
-        
+
         if success:
             return {'ok': True, 'message': 'Đã thêm vào danh sách yêu thích'}
         else:
@@ -5685,7 +5916,7 @@ def api_remove_from_wishlist(product_id):
 
         user_id = session.get('user_id')
         success = remove_from_wishlist(user_id, product_id)
-        
+
         if success:
             return {'ok': True, 'message': 'Đã xóa khỏi danh sách yêu thích'}
         else:
@@ -5704,7 +5935,7 @@ def api_check_wishlist(product_id):
 
         user_id = session.get('user_id')
         wishlist = get_user_wishlist(user_id)
-        
+
         is_in_wishlist = int(product_id) in wishlist['product_ids']
         return {'ok': True, 'in_wishlist': is_in_wishlist}
     except Exception as e:
@@ -5719,7 +5950,7 @@ def wishlist_page():
         flash('Admin không có quyền truy cập chức năng này', 'error')
         return redirect(url_for('index'))
 
-    return render_template('wishlist.html', 
+    return render_template('wishlist.html',
                          user=session,
                          active_page='wishlist')
 
@@ -5732,19 +5963,19 @@ def api_search():
     try:
         query = request.args.get('q', '').strip()
         search_type = request.args.get('type', 'all')  # all, products, wiki, history, community
-        
+
         if not query:
             return {'ok': False, 'error': 'Query is required'}, 400
-        
+
         results = {}
         query_lower = query.lower()
-        
+
         # Search products
         if search_type in ['all', 'products']:
             products = load_products()
             products = [p for p in products if p.get('status') == 'active']
             product_results = []
-            
+
             for product in products:
                 score = 0
                 if query_lower in product.get('name', '').lower():
@@ -5753,47 +5984,47 @@ def api_search():
                     score += 5
                 if query_lower in product.get('category', '').lower():
                     score += 3
-                
+
                 if score > 0:
                     product['search_score'] = score
                     product_results.append(product)
-            
+
             product_results.sort(key=lambda x: x.get('search_score', 0), reverse=True)
             results['products'] = product_results[:10]
-        
+
         # Search wiki articles
         if search_type in ['all', 'wiki']:
             wiki_results = search_wiki_articles(query)
             results['wiki'] = wiki_results[:10]
-        
+
         # Search history (if user logged in)
         if search_type in ['all', 'history'] and 'user_id' in session:
             history_list = _read_history_file()
             user_id = session.get('user_id')
             user_history = [h for h in history_list if h.get('user_id') == user_id]
-            
+
             history_results = []
             for entry in user_history:
                 if (query_lower in entry.get('predicted_label', '').lower() or
                     query_lower in entry.get('model_name', '').lower() or
                     query_lower in DISEASE_INFO.get(entry.get('predicted_label', ''), {}).get('name', '').lower()):
                     history_results.append(entry)
-            
+
             results['history'] = history_results[:10]
-        
+
         # Search community posts
         if search_type in ['all', 'community']:
             posts = load_posts()
             post_results = []
-            
+
             for post in posts:
                 if (query_lower in post.get('content', '').lower() or
                     query_lower in post.get('user_name', '').lower()):
                     post_results.append(post)
-            
+
             post_results.sort(key=lambda x: x.get('created_at', ''), reverse=True)
             results['community'] = post_results[:10]
-        
+
         return {'ok': True, 'query': query, 'results': results}
     except Exception as e:
         app.logger.error(f'Error in universal search: {e}')
@@ -5805,17 +6036,17 @@ def api_products_filter():
     """Advanced products filter with multiple criteria"""
     try:
         products = load_products()
-        
+
         # Filter by category
         category = request.args.get('category')
         if category and category != 'all':
             products = [p for p in products if p.get('category') == category]
-        
+
         # Filter by status
         status = request.args.get('status', 'active')
         if status != 'all':
             products = [p for p in products if p.get('status', 'active') == status]
-        
+
         # Filter by price range
         min_price = request.args.get('min_price', type=int)
         max_price = request.args.get('max_price', type=int)
@@ -5823,25 +6054,25 @@ def api_products_filter():
             products = [p for p in products if p.get('price', 0) >= min_price]
         if max_price is not None:
             products = [p for p in products if p.get('price', 0) <= max_price]
-        
+
         # Filter by stock availability
         in_stock_only = request.args.get('in_stock', '').lower() == 'true'
         if in_stock_only:
             products = [p for p in products if p.get('stock', 0) > 0]
-        
+
         # Filter by rating
         min_rating = request.args.get('min_rating', type=float)
         if min_rating is not None:
             products = [p for p in products if p.get('rating_avg', 0) >= min_rating]
-        
+
         # Search by name or description
         search_query = request.args.get('q', '').strip()
         if search_query:
             query_lower = search_query.lower()
-            products = [p for p in products 
-                       if query_lower in p.get('name', '').lower() or 
+            products = [p for p in products
+                       if query_lower in p.get('name', '').lower() or
                           query_lower in p.get('description', '').lower()]
-        
+
         # Sort
         sort_by = request.args.get('sort', 'name')
         if sort_by == 'price_asc':
@@ -5856,7 +6087,7 @@ def api_products_filter():
             products = sorted(products, key=lambda x: x.get('created_at', ''), reverse=True)
         elif sort_by == 'name':
             products = sorted(products, key=lambda x: x.get('name', ''))
-        
+
         # Pagination
         page = request.args.get('page', 1, type=int)
         per_page = request.args.get('per_page', 12, type=int)
@@ -5865,9 +6096,9 @@ def api_products_filter():
         start = (page - 1) * per_page
         end = start + per_page
         products_page = products[start:end]
-        
+
         return {
-            'ok': True, 
+            'ok': True,
             'products': products_page,
             'pagination': {
                 'page': page,
@@ -5889,22 +6120,22 @@ def api_history_filter():
     """Filter prediction history with multiple criteria"""
     try:
         history_list = _read_history_file()
-        
+
         # Filter by user (non-admin only sees their own)
         if not session.get('is_admin'):
             user_id = session.get('user_id')
             history_list = [h for h in history_list if h.get('user_id') == user_id]
-        
+
         # Filter by disease type
         disease = request.args.get('disease')
         if disease and disease != 'all':
             history_list = [h for h in history_list if h.get('predicted_label') == disease]
-        
+
         # Filter by model
         model = request.args.get('model')
         if model and model != 'all':
             history_list = [h for h in history_list if h.get('model_name') == model]
-        
+
         # Filter by confidence range
         min_conf = request.args.get('min_confidence', type=float)
         max_conf = request.args.get('max_confidence', type=float)
@@ -5912,7 +6143,7 @@ def api_history_filter():
             history_list = [h for h in history_list if h.get('probability', 0) >= min_conf]
         if max_conf is not None:
             history_list = [h for h in history_list if h.get('probability', 0) <= max_conf]
-        
+
         # Filter by date range
         start_date = request.args.get('start_date')
         end_date = request.args.get('end_date')
@@ -5922,16 +6153,16 @@ def api_history_filter():
             # Add 1 day to include end_date
             end_dt = datetime.fromisoformat(end_date) + timedelta(days=1)
             history_list = [h for h in history_list if h.get('timestamp', '') < end_dt.isoformat()]
-        
+
         # Search by filename or label
         search_query = request.args.get('q', '').strip()
         if search_query:
             query_lower = search_query.lower()
-            history_list = [h for h in history_list 
+            history_list = [h for h in history_list
                           if query_lower in h.get('filename', '').lower() or
                              query_lower in h.get('predicted_label', '').lower() or
                              query_lower in DISEASE_INFO.get(h.get('predicted_label', ''), {}).get('name', '').lower()]
-        
+
         # Sort
         sort_by = request.args.get('sort', 'date_desc')
         if sort_by == 'date_desc':
@@ -5942,7 +6173,7 @@ def api_history_filter():
             history_list.sort(key=lambda x: x.get('probability', 0), reverse=True)
         elif sort_by == 'confidence_asc':
             history_list.sort(key=lambda x: x.get('probability', 0))
-        
+
         # Pagination
         page = request.args.get('page', 1, type=int)
         per_page = request.args.get('per_page', 20, type=int)
@@ -5951,7 +6182,7 @@ def api_history_filter():
         start = (page - 1) * per_page
         end = start + per_page
         history_page = history_list[start:end]
-        
+
         return {
             'ok': True,
             'history': history_page,
@@ -5979,13 +6210,13 @@ def load_orders():
     """Load all orders"""
     orders = []
     orders_file = BASE_DIR / 'data' / 'orders.jsonl'
-    
+
     if orders_file.exists():
         with open(orders_file, 'r', encoding='utf-8') as f:
             for line in f:
                 if line.strip():
                     orders.append(json.loads(line))
-    
+
     return orders
 
 
@@ -6295,15 +6526,15 @@ def update_order_status_new(order_id, new_status, admin_note=''):
     """Update order status"""
     orders = load_orders()
     orders_file = BASE_DIR / 'data' / 'orders.jsonl'
-    
+
     for order in orders:
         if order['id'] == order_id:
             old_status = order.get('status', 'pending')
             order['status'] = new_status
             order['status_updated_at'] = datetime.utcnow().isoformat()
-            
+
             # Restore stock if order is being cancelled
-            if new_status == 'cancelled' and old_status != 'cancelled':
+            if new_status == 'cancelled' and old_status != 'cancelled' and not order.get('stock_restored'):
                 try:
                     for item in order.get('items', []):
                         update_product_stock(
@@ -6313,9 +6544,11 @@ def update_order_status_new(order_id, new_status, admin_note=''):
                             variant_name=item.get('variant_name')
                         )
                         app.logger.info(f"Restored {item['quantity']} units of product {item['id']} from cancelled order {order_id}")
+                    order['stock_restored'] = True
+                    order['stock_reserved'] = False
                 except Exception as e:
                     app.logger.error(f'Error restoring stock for cancelled order {order_id}: {e}')
-            
+
             if admin_note:
                 if 'status_history' not in order:
                     order['status_history'] = []
@@ -6325,12 +6558,12 @@ def update_order_status_new(order_id, new_status, admin_note=''):
                     'note': admin_note,
                     'timestamp': datetime.utcnow().isoformat()
                 })
-            
+
             # Save
             with open(orders_file, 'w', encoding='utf-8') as f:
                 for o in orders:
                     f.write(json.dumps(o, ensure_ascii=False) + '\n')
-            
+
             # Send notification to user
             if order.get('user_id'):
                 status_messages = {
@@ -6339,7 +6572,7 @@ def update_order_status_new(order_id, new_status, admin_note=''):
                     'delivered': 'Đơn hàng đã được giao thành công',
                     'cancelled': 'Đơn hàng đã bị hủy'
                 }
-                
+
                 try:
                     create_notification(
                         user_id=order['user_id'],
@@ -6350,20 +6583,20 @@ def update_order_status_new(order_id, new_status, admin_note=''):
                     )
                 except Exception as e:
                     app.logger.error(f'Failed to create notification: {e}')
-                
+
                 # Check purchase achievements when order is completed/delivered
                 if new_status in ['completed', 'delivered']:
                     try:
                         check_and_award_achievements(
-                            order['user_id'], 
-                            'purchase', 
+                            order['user_id'],
+                            'purchase',
                             {'order_id': order_id, 'amount': order.get('total', 0)}
                         )
                     except Exception as e:
                         app.logger.error(f'Failed to check purchase achievements: {e}')
-            
+
             return True
-    
+
     return False
 
 
@@ -6372,7 +6605,7 @@ def get_order_tracking_info(order_id):
     order = get_order_by_id(order_id)
     if not order:
         return None
-    
+
     # Define order lifecycle milestones
     milestones = [
         {
@@ -6400,12 +6633,12 @@ def get_order_tracking_info(order_id):
             'description': 'Đơn hàng đã được giao thành công'
         }
     ]
-    
+
     # Map current status to milestone
     current_status = order.get('status', 'pending')
     status_order = ['pending', 'processing', 'shipped', 'delivered', 'cancelled']
     current_index = status_order.index(current_status) if current_status in status_order else 0
-    
+
     # Mark completed milestones
     for i, milestone in enumerate(milestones):
         if i <= current_index and current_status != 'cancelled':
@@ -6414,7 +6647,7 @@ def get_order_tracking_info(order_id):
         else:
             milestone['completed'] = False
             milestone['active'] = False
-    
+
     # Handle cancelled status
     if current_status == 'cancelled':
         for milestone in milestones:
@@ -6428,10 +6661,10 @@ def get_order_tracking_info(order_id):
             'completed': True,
             'active': True
         })
-    
+
     # Calculate estimated delivery date
     created_at = datetime.fromisoformat(order.get('timestamp', datetime.now().isoformat()))
-    
+
     # Estimate based on status
     if current_status == 'pending':
         estimated_delivery = created_at + timedelta(days=5)
@@ -6443,11 +6676,11 @@ def get_order_tracking_info(order_id):
         estimated_delivery = datetime.fromisoformat(order.get('status_updated_at', order.get('timestamp')))
     else:
         estimated_delivery = None
-    
+
     # Get status history timeline
     status_history = order.get('status_history', [])
     timeline = []
-    
+
     # Add order created event
     timeline.append({
         'status': 'pending',
@@ -6455,7 +6688,7 @@ def get_order_tracking_info(order_id):
         'timestamp': order.get('timestamp'),
         'note': f'Khách hàng: {order.get("customer_name", "N/A")}'
     })
-    
+
     # Add status changes
     for history_item in status_history:
         timeline.append({
@@ -6464,10 +6697,10 @@ def get_order_tracking_info(order_id):
             'timestamp': history_item.get('timestamp'),
             'note': history_item.get('note', '')
         })
-    
+
     # Sort timeline by timestamp
     timeline.sort(key=lambda x: x.get('timestamp', ''))
-    
+
     return {
         'order': order,
         'milestones': milestones,
@@ -6486,15 +6719,15 @@ def api_order_tracking(order_id):
         order = get_order_by_id(order_id)
         if not order:
             return {'ok': False, 'error': 'Đơn hàng không tồn tại'}, 404
-        
+
         # Check permission
         if not session.get('is_admin'):
             # User can only track their own orders
             if 'user_id' not in session or order.get('user_id') != session.get('user_id'):
                 return {'ok': False, 'error': 'Bạn không có quyền xem đơn hàng này'}, 403
-        
+
         tracking_info = get_order_tracking_info(order_id)
-        
+
         return {'ok': True, 'tracking': tracking_info}
     except Exception as e:
         app.logger.error(f'Error getting order tracking: {e}')
@@ -6510,16 +6743,16 @@ def order_tracking_page(order_id):
         if not order:
             flash('Đơn hàng không tồn tại', 'error')
             return redirect(url_for('index'))
-        
+
         # Check permission
         if not session.get('is_admin'):
             if 'user_id' not in session or order.get('user_id') != session.get('user_id'):
                 flash('Bạn không có quyền xem đơn hàng này', 'error')
                 return redirect(url_for('index'))
-        
+
         tracking_info = get_order_tracking_info(order_id)
-        
-        return render_template('order_tracking.html', 
+
+        return render_template('order_tracking.html',
                              tracking=tracking_info,
                              datetime=datetime)
     except Exception as e:
@@ -6535,7 +6768,7 @@ def api_my_orders():
     try:
         if session.get('is_admin'):
             return {'ok': False, 'error': 'Admin account'}, 403
-        
+
         user_id = session.get('user_id')
         all_orders = load_orders()
         user_orders = [o for o in all_orders if o.get('user_id') == user_id]
@@ -6546,17 +6779,17 @@ def api_my_orders():
             order_id = req.get('order_id')
             if order_id and order_id not in latest_return_by_order:
                 latest_return_by_order[order_id] = req
-        
+
         # Filter by status
         status = request.args.get('status')
         if status and status != 'all':
             user_orders = [o for o in user_orders if o.get('status') == status]
-        
+
         # Filter by payment method
         payment = request.args.get('payment')
         if payment and payment != 'all':
             user_orders = [o for o in user_orders if o.get('payment_method') == payment]
-        
+
         # Filter by date range
         start_date = request.args.get('start_date')
         end_date = request.args.get('end_date')
@@ -6565,7 +6798,7 @@ def api_my_orders():
         if end_date:
             end_dt = datetime.fromisoformat(end_date) + timedelta(days=1)
             user_orders = [o for o in user_orders if o.get('timestamp', '') < end_dt.isoformat()]
-        
+
         # Sort
         sort_by = request.args.get('sort', 'date_desc')
         if sort_by == 'date_desc':
@@ -6576,7 +6809,7 @@ def api_my_orders():
             user_orders.sort(key=lambda x: x.get('total', 0), reverse=True)
         elif sort_by == 'total_asc':
             user_orders.sort(key=lambda x: x.get('total', 0))
-        
+
         # Pagination
         page = request.args.get('page', 1, type=int)
         per_page = request.args.get('per_page', 10, type=int)
@@ -6588,7 +6821,7 @@ def api_my_orders():
 
         for order in orders_page:
             order['return_request'] = latest_return_by_order.get(order.get('id'))
-        
+
         # Calculate stats
         stats = {
             'total_orders': total,
@@ -6596,7 +6829,7 @@ def api_my_orders():
             'pending_orders': len([o for o in user_orders if o.get('status') == 'pending']),
             'delivered_orders': len([o for o in user_orders if o.get('status') == 'delivered'])
         }
-        
+
         return {
             'ok': True,
             'orders': orders_page,
@@ -6614,6 +6847,39 @@ def api_my_orders():
         app.logger.error(f'Error getting user orders: {e}')
         return {'ok': False, 'error': str(e)}, 500
 
+@app.route('/api/order/<order_id>/reorder', methods=['POST'])
+@login_required
+def api_reorder(order_id):
+    """Return available items from a previous order for adding to the cart."""
+    if session.get('is_admin'):
+        return {'ok': False, 'error': 'Admin account'}, 403
+    order = get_order_by_id(order_id)
+    if not order or order.get('user_id') != session.get('user_id'):
+        return {'ok': False, 'error': 'Đơn hàng không tồn tại'}, 404
+    items = []
+    unavailable = []
+    for item in order.get('items', []):
+        product = get_product_by_id(item.get('id'))
+        if not product or product.get('status', 'active') != 'active':
+            unavailable.append(item.get('name', 'Sản phẩm'))
+            continue
+        variant = get_product_variant(product, variant_id=item.get('variant_id'), variant_name=item.get('variant_name', ''))
+        stock = get_product_available_stock(product, variant_id=item.get('variant_id'), variant_name=item.get('variant_name', ''))
+        if stock <= 0:
+            unavailable.append(item.get('name', 'Sản phẩm'))
+            continue
+        items.append({
+            'id': product.get('id'),
+            'name': product.get('name'),
+            'price': variant.get('price', product.get('price')) if variant else product.get('price'),
+            'quantity': min(int(item.get('quantity', 1)), stock),
+            'maxStock': stock,
+            'image': product.get('image', ''),
+            'variant_id': variant.get('id') if variant else None,
+            'variant_name': variant.get('name') if variant else '',
+        })
+    return {'ok': True, 'items': items, 'unavailable': unavailable}
+
 
 @app.route('/api/order/<order_id>/cancel', methods=['POST'])
 @login_required
@@ -6622,28 +6888,28 @@ def api_cancel_order(order_id):
     try:
         if session.get('is_admin'):
             return {'ok': False, 'error': 'Admin cannot cancel orders this way'}, 403
-        
+
         user_id = session.get('user_id')
         order = get_order_by_id(order_id)
-        
+
         if not order:
             return {'ok': False, 'error': 'Đơn hàng không tồn tại'}, 404
-        
+
         # Check permission
         if order.get('user_id') != user_id:
             return {'ok': False, 'error': 'Bạn không có quyền hủy đơn hàng này'}, 403
-        
+
         # Only pending orders can be cancelled
         if order.get('status') != 'pending':
             return {'ok': False, 'error': 'Chỉ có thể hủy đơn hàng đang chờ xử lý'}, 400
-        
+
         # Update status
         success = update_order_status_new(
-            order_id, 
-            'cancelled', 
+            order_id,
+            'cancelled',
             'Khách hàng hủy đơn'
         )
-        
+
         if success:
             # Create notification
             try:
@@ -6656,7 +6922,7 @@ def api_cancel_order(order_id):
                 )
             except Exception as e:
                 app.logger.error(f'Failed to create cancel notification: {e}')
-            
+
             app.logger.info(f'Order {order_id} cancelled by user {user_id}')
             return {'ok': True, 'message': 'Đơn hàng đã được hủy'}
         else:
@@ -6757,36 +7023,36 @@ def api_weather_current():
         city = request.args.get('city', 'Hanoi')
         lat = request.args.get('lat')
         lon = request.args.get('lon')
-        
+
         # Create cache key
         if lat and lon:
             cache_key = f"weather:coord:{lat}:{lon}"
         else:
             cache_key = f"weather:city:{city}"
-        
+
         # Check cache
         cached = get_cached_weather(cache_key)
         if cached:
             return {'success': True, 'weather': cached, 'cached': True}
-        
+
         # Fetch from API
         weather_data = fetch_weather_from_api(city=city, lat=lat, lon=lon)
-        
+
         if not weather_data:
             return {
-                'success': False, 
+                'success': False,
                 'error': 'API key not configured or request failed. Check OPENWEATHER_API_KEY in .env file.'
             }, 500
-        
+
         # Assess disease risk
         risk = assess_disease_risk_from_weather(weather_data)
         weather_data['disease_risk'] = risk
-        
+
         # Cache result
         cache_weather(cache_key, weather_data)
-        
+
         return {'success': True, 'weather': weather_data, 'cached': False}
-    
+
     except Exception as e:
         app.logger.error(f'Weather API error: {e}')
         return {'success': False, 'error': str(e)}, 500
@@ -6797,17 +7063,20 @@ def api_weather_forecast():
     """Get weather forecast for next 5 days"""
     try:
         city = request.args.get('city', 'Hanoi')
-        days = int(request.args.get('days', 5))
-        
+        try:
+            days = max(1, min(int(request.args.get('days', 5)), 5))
+        except (TypeError, ValueError):
+            days = 5
+
         if not OPENWEATHER_API_KEY:
             return {'success': False, 'error': 'API key not configured'}, 500
-        
+
         # Check cache
-        cache_key = f"forecast:city:{city}"
+        cache_key = f"forecast:city:{city}:days:{days}"
         cached = get_cached_weather(cache_key)
         if cached:
             return {'success': True, 'forecast': cached, 'cached': True}
-        
+
         # Fetch forecast
         base_url = "https://api.openweathermap.org/data/2.5/forecast"
         params = {
@@ -6816,11 +7085,11 @@ def api_weather_forecast():
             'units': 'metric',
             'lang': 'vi'
         }
-        
+
         response = requests.get(base_url, params=params, timeout=10)
         response.raise_for_status()
         data = response.json()
-        
+
         # Process forecast (group by day)
         daily_forecasts = {}
         for item in data['list'][:40]:  # 5 days * 8 intervals
@@ -6828,13 +7097,13 @@ def api_weather_forecast():
             if date_str not in daily_forecasts:
                 daily_forecasts[date_str] = []
             daily_forecasts[date_str].append(item)
-        
+
         # Aggregate daily data
         forecast_list = []
         for date_str, intervals in list(daily_forecasts.items())[:days]:
             temps = [i['main']['temp'] for i in intervals]
             humidities = [i['main']['humidity'] for i in intervals]
-            
+
             forecast_list.append({
                 'date': date_str,
                 'day_name': datetime.strptime(date_str, '%Y-%m-%d').strftime('%A'),
@@ -6846,18 +7115,18 @@ def api_weather_forecast():
                 'icon': intervals[len(intervals)//2]['weather'][0]['icon'],
                 'rain_total': sum([i.get('rain', {}).get('3h', 0) for i in intervals])
             })
-        
+
         forecast_data = {
             'city': data['city']['name'],
             'country': data['city']['country'],
             'forecasts': forecast_list
         }
-        
+
         # Cache
         cache_weather(cache_key, forecast_data)
-        
+
         return {'success': True, 'forecast': forecast_data, 'cached': False}
-    
+
     except Exception as e:
         app.logger.error(f'Forecast API error: {e}')
         return {'success': False, 'error': str(e)}, 500
@@ -6869,15 +7138,15 @@ def api_weather_multiple():
     try:
         cities_param = request.args.get('cities', 'Hanoi,Ho Chi Minh,Da Nang,Hai Phong')
         cities = [c.strip() for c in cities_param.split(',') if c.strip()]
-        
+
         if not cities:
             return {'success': False, 'error': 'No cities provided'}, 400
-        
+
         weather_list = []
         for city in cities:
             cache_key = f"weather:city:{city}"
             cached = get_cached_weather(cache_key)
-            
+
             if cached:
                 weather_list.append({'city': city, **cached, 'cached': True})
             else:
@@ -6893,11 +7162,81 @@ def api_weather_multiple():
                         'success': False,
                         'error': 'Failed to fetch weather for this city'
                     })
-        
+
         return {'success': True, 'weather_list': weather_list, 'count': len(weather_list)}
-    
+
     except Exception as e:
         app.logger.error(f'Multiple weather API error: {e}')
+        return {'success': False, 'error': str(e)}, 500
+
+
+@app.route('/api/weather/location', methods=['GET'])
+def api_weather_location():
+    """Get city name from latitude and longitude using reverse geocoding"""
+    try:
+        lat = request.args.get('lat')
+        lon = request.args.get('lon')
+
+        if not lat or not lon:
+            return {'success': False, 'error': 'Latitude and longitude required'}, 400
+
+        if not OPENWEATHER_API_KEY:
+            return {'success': False, 'error': 'API key not configured'}, 500
+
+        # Use OpenWeatherMap reverse geocoding API
+        base_url = "https://api.openweathermap.org/geo/1.0/reverse"
+        params = {
+            'lat': lat,
+            'lon': lon,
+            'limit': 1,
+            'appid': OPENWEATHER_API_KEY
+        }
+
+        response = requests.get(base_url, params=params, timeout=10)
+        response.raise_for_status()
+        data = response.json()
+
+        if not data:
+            return {'success': False, 'error': 'Location not found'}, 404
+
+        location = data[0]
+        city_name = location.get('name', '')
+        country = location.get('country', '')
+
+        # Try to find Vietnamese city name in our mapping
+        api_name = f"{city_name}"
+
+        # Map common cities to their Vietnamese display names
+        reverse_city_map = {
+            'Hanoi': 'Hà Nội',
+            'Ho Chi Minh City': 'Hồ Chí Minh',
+            'Da Nang': 'Đà Nẵng',
+            'Hai Phong': 'Hải Phòng',
+            'Can Tho': 'Cần Thơ',
+            'Ha Tinh': 'Hà Tĩnh',
+            'Nghe An': 'Nghệ An',
+            'Thanh Hoa': 'Thanh Hóa',
+            'Nam Dinh': 'Nam Định',
+            'Hung Yen': 'Hưng Yên',
+            'Vinh Phuc': 'Vĩnh Phúc',
+            'Bac Giang': 'Bắc Giang',
+            'Lam Dong': 'Lâm Đồng',
+            'Khanh Hoa': 'Khánh Hòa'
+        }
+
+        vietnamese_name = reverse_city_map.get(city_name, city_name)
+
+        return {
+            'success': True,
+            'city': vietnamese_name,
+            'api_city': city_name,
+            'lat': lat,
+            'lon': lon,
+            'country': country
+        }
+
+    except Exception as e:
+        app.logger.error(f'Geolocation API error: {e}')
         return {'success': False, 'error': str(e)}, 500
 
 
@@ -6911,13 +7250,13 @@ def api_user_statistics():
         user_id = session.get('user_id')
         if user_id == 'admin':
             return {'ok': False, 'error': 'Admin không thể xem'}, 403
-        
+
         # Get full statistics
         statistics = get_user_statistics(user_id)
-        
+
         # Get daily quests
         daily_quests = get_user_daily_quests(user_id)
-        
+
         return {
             'ok': True,
             'statistics': statistics,
@@ -6938,7 +7277,7 @@ def api_get_wallet():
         user_id = session.get('user_id')
         wallet = get_user_wallet(user_id)
         transactions = load_wallet_transactions(user_id)[:20]  # Last 20 transactions
-        
+
         return {
             'ok': True,
             'wallet': wallet,
@@ -6967,13 +7306,13 @@ def api_wallet_topup():
             amount = int(float(amount_raw))
         except (TypeError, ValueError):
             amount = 0
-        
+
         if amount < 10000:
             if request.method == 'GET':
                 flash('Số tiền nạp tối thiểu 10,000đ', 'error')
                 return redirect(url_for('profile'))
             return {'ok': False, 'error': 'Số tiền nạp tối thiểu 10,000đ'}, 400
-        
+
         if amount > 50000000:
             if request.method == 'GET':
                 flash('Số tiền nạp tối đa 50,000,000đ', 'error')
@@ -7016,7 +7355,7 @@ def api_wallet_topup():
             'transaction_id': tx.get('id'),
             'wallet_balance': wallet.get('balance', 0)
         }
-    
+
     except Exception as e:
         app.logger.error(f'Error creating topup: {e}')
         if request.method == 'GET':
@@ -7031,7 +7370,7 @@ def wallet_topup_callback():
     try:
         # Similar to payment callback, but update wallet instead
         payment_method = request.args.get('payment_method', 'vnpay')
-        
+
         if payment_method == 'vnpay' and vnpay_payment:
             is_valid = vnpay_payment.validate_response(dict(request.args))
             transaction_id = request.args.get('vnp_TxnRef')
@@ -7043,12 +7382,12 @@ def wallet_topup_callback():
         else:
             flash('Phương thức thanh toán không hợp lệ', 'error')
             return redirect(url_for('profile'))
-        
+
         # Load transaction
         transactions = []
         transaction_file = BASE_DIR / 'data' / 'wallet_transactions.jsonl'
         target_tx = None
-        
+
         if transaction_file.exists():
             with open(transaction_file, 'r', encoding='utf-8') as f:
                 for line in f:
@@ -7057,36 +7396,36 @@ def wallet_topup_callback():
                         transactions.append(tx)
                         if tx['id'] == transaction_id:
                             target_tx = tx
-        
+
         if not target_tx:
             flash('Giao dịch không tồn tại', 'error')
             return redirect(url_for('profile'))
-        
+
         # Check payment result
         if (payment_method == 'vnpay' and response_code == '00') or \
            (payment_method == 'momo' and response_code == '0'):
             # Success - add money to wallet
             user_id = target_tx['user_id']
             amount = target_tx['amount']
-            
+
             # Update transaction status
             for tx in transactions:
                 if tx['id'] == transaction_id:
                     tx['status'] = 'completed'
                     tx['transaction_type'] = 'topup'
                     tx['completed_at'] = datetime.utcnow().isoformat()
-            
+
             # Save transactions
             with open(transaction_file, 'w', encoding='utf-8') as f:
                 for tx in transactions:
                     f.write(json.dumps(tx, ensure_ascii=False) + '\n')
-            
+
             # Credit wallet
             wallet = get_user_wallet(user_id)
             wallet['balance'] = float(wallet.get('balance', 0)) + float(amount)
             wallet['updated_at'] = datetime.utcnow().isoformat()
             save_wallet(wallet)
-            
+
             # Notify
             create_notification(
                 user_id=user_id,
@@ -7095,13 +7434,13 @@ def wallet_topup_callback():
                 notification_type='success',
                 link='/profile'
             )
-            
+
             flash(f'Nạp tiền thành công! Số dư mới: {wallet["balance"]:,}đ', 'success')
         else:
             flash('Nạp tiền thất bại hoặc bị hủy', 'error')
-        
+
         return redirect(url_for('profile'))
-    
+
     except Exception as e:
         app.logger.error(f'Topup callback error: {e}')
         flash('Có lỗi xảy ra khi xử lý giao dịch', 'error')
@@ -7118,7 +7457,7 @@ def api_referral_info():
         user_id = session.get('user_id')
         referral_info = get_user_referral_info(user_id)
         leaderboard = get_referral_leaderboard(10)
-        
+
         return {
             'ok': True,
             'referral': referral_info,
@@ -7137,25 +7476,25 @@ def api_apply_referral():
         user_id = session.get('user_id')
         data = request.get_json()
         referral_code = data.get('code', '').strip().upper()
-        
+
         if not referral_code:
             return {'ok': False, 'error': 'Mã giới thiệu không hợp lệ'}, 400
-        
+
         # Check if user already used a referral code
         user_ref_info = get_user_referral_info(user_id)
         if user_ref_info.get('referred_by'):
             return {'ok': False, 'error': 'Bạn đã sử dụng mã giới thiệu rồi'}, 400
-        
+
         success = apply_referral_code(user_id, referral_code)
-        
+
         if success:
             # Bonus for new user
             add_points(user_id, 50, 'referral_welcome', 'Thưởng từ mã giới thiệu')
-            
+
             return {'ok': True, 'message': 'Áp dụng mã giới thiệu thành công! +50 điểm'}
         else:
             return {'ok': False, 'error': 'Mã giới thiệu không hợp lệ'}, 400
-    
+
     except Exception as e:
         app.logger.error(f'Error applying referral: {e}')
         return {'ok': False, 'error': str(e)}, 500
@@ -7171,9 +7510,9 @@ def api_get_achievements():
         user_id = session.get('user_id')
         users = load_users()
         user = users.get(user_id, {})
-        
+
         unlocked = user.get('achievements', [])
-        
+
         # Prepare achievement list
         achievements_list = []
         for ach_id, ach_data in ACHIEVEMENTS.items():
@@ -7184,17 +7523,17 @@ def api_get_achievements():
                 'points': ach_data['points'],
                 'unlocked': ach_id in unlocked
             })
-        
+
         # Sort: unlocked first, then by points
         achievements_list.sort(key=lambda x: (not x['unlocked'], -x['points']))
-        
+
         return {
             'ok': True,
             'achievements': achievements_list,
             'total_unlocked': len(unlocked),
             'total_available': len(ACHIEVEMENTS)
         }
-    
+
     except Exception as e:
         app.logger.error(f'Error getting achievements: {e}')
         return {'ok': False, 'error': str(e)}, 500
@@ -7207,10 +7546,10 @@ def api_daily_quests():
     try:
         user_id = session.get('user_id')
         quests = get_user_daily_quests(user_id)
-        
+
         completed_count = len([q for q in quests if q['completed']])
         total_rewards = sum([q['reward'] for q in quests if q['completed']])
-        
+
         return {
             'ok': True,
             'quests': quests,
@@ -7218,7 +7557,7 @@ def api_daily_quests():
             'total_count': len(quests),
             'total_rewards': total_rewards
         }
-    
+
     except Exception as e:
         app.logger.error(f'Error getting daily quests: {e}')
         return {'ok': False, 'error': str(e)}, 500
@@ -7233,12 +7572,12 @@ def api_farmer_dashboard():
     try:
         user_id = session.get('user_id')
         dashboard_data = get_farmer_dashboard_data(user_id)
-        
+
         if not dashboard_data:
             return {'ok': False, 'error': 'Không thể tải dữ liệu dashboard'}, 500
-        
+
         return {'ok': True, 'dashboard': dashboard_data}
-    
+
     except Exception as e:
         app.logger.error(f'Error getting dashboard: {e}')
         return {'ok': False, 'error': str(e)}, 500
@@ -7252,17 +7591,17 @@ def farmer_dashboard_page():
         user_id = session.get('user_id')
         users = load_users()
         user = users.get(user_id, {})
-        
+
         # Get translations
-        lang = session.get('lang', 'vi')
+        lang = session.get('language', 'vi')
         t = load_translations().get(lang, {})
-        
+
         return render_template(
             'farmer_dashboard.html',
             user=user,
             t=t
         )
-    
+
     except Exception as e:
         app.logger.error(f'Dashboard page error: {e}')
         flash('Có lỗi xảy ra khi tải dashboard', 'error')
@@ -7275,54 +7614,86 @@ def api_care_schedule():
     """Manage care schedule (calendar)"""
     try:
         user_id = session.get('user_id')
-        
+
         if request.method == 'GET':
             schedules = load_care_schedule(user_id)
             upcoming = get_upcoming_care_tasks(user_id, days_ahead=7)
-            
+            reminders_created = create_due_care_notifications(user_id, upcoming)
+
             return {
                 'ok': True,
                 'schedules': schedules,
-                'upcoming': upcoming
+                'upcoming': upcoming,
+                'reminders_created': reminders_created
             }
-        
+
         elif request.method == 'POST':
             data = request.get_json()
-            
+
+            if data.get('action') == 'complete':
+                schedule_id = data.get('id')
+                if not schedule_id:
+                    return {'ok': False, 'error': 'Missing schedule ID'}, 400
+
+                schedules = _load_all_care_schedules()
+                target = next((s for s in schedules if s.get('id') == schedule_id and s.get('user_id') == user_id), None)
+                if not target:
+                    return {'ok': False, 'error': 'Không tìm thấy lịch chăm sóc'}, 404
+
+                completed_at = datetime.utcnow()
+                target['last_completed_at'] = completed_at.isoformat()
+                frequency = target.get('frequency', 'once')
+                if frequency == 'once':
+                    target['active'] = False
+                    target['completed'] = True
+                else:
+                    current_due = _parse_schedule_datetime(target.get('next_due')) or completed_at
+                    target['next_due'] = _next_care_due(current_due, frequency).isoformat()
+                    target['completed'] = False
+                    target['active'] = True
+                target['updated_at'] = completed_at.isoformat()
+                _save_all_care_schedules(schedules)
+                return {'ok': True, 'schedule': target}
+
+            title = str(data.get('title', '')).strip()
+            next_due = _parse_schedule_datetime(data.get('next_due'))
+            allowed_frequencies = {'once', 'daily', 'weekly', 'monthly'}
+            if not title or not next_due:
+                return {'ok': False, 'error': 'Tiêu đề và thời gian thực hiện là bắt buộc'}, 400
+            if data.get('frequency', 'once') not in allowed_frequencies:
+                return {'ok': False, 'error': 'Tần suất không hợp lệ'}, 400
+
             schedule = {
                 'id': data.get('id', str(uuid4())),
                 'user_id': user_id,
-                'title': data.get('title', ''),
-                'description': data.get('description', ''),
+                'title': title[:120],
+                'description': str(data.get('description', ''))[:500],
                 'task_type': data.get('task_type', 'other'),  # water, fertilize, spray, prune, other
                 'frequency': data.get('frequency', 'once'),  # once, daily, weekly, monthly
-                'next_due': data.get('next_due'),
+                'next_due': next_due.isoformat(),
                 'active': True,
+                'completed': False,
                 'created_at': datetime.utcnow().isoformat(),
                 'updated_at': datetime.utcnow().isoformat()
             }
-            
+
             save_care_schedule(schedule)
-            
+
             return {'ok': True, 'schedule': schedule}
-        
+
         elif request.method == 'DELETE':
             schedule_id = request.args.get('id')
             if not schedule_id:
                 return {'ok': False, 'error': 'Missing schedule ID'}, 400
-            
-            # Load and filter schedules
-            schedules = load_care_schedule(user_id)
-            schedules = [s for s in schedules if s['id'] != schedule_id or s['user_id'] != user_id]
-            
-            # Save filtered list
-            schedule_file = BASE_DIR / 'data' / 'care_schedules.jsonl'
-            with open(schedule_file, 'w', encoding='utf-8') as f:
-                for s in schedules:
-                    f.write(json.dumps(s, ensure_ascii=False) + '\n')
-            
+
+            schedules = _load_all_care_schedules()
+            filtered = [s for s in schedules if not (s.get('id') == schedule_id and s.get('user_id') == user_id)]
+            if len(filtered) == len(schedules):
+                return {'ok': False, 'error': 'Không tìm thấy lịch chăm sóc'}, 404
+            _save_all_care_schedules(filtered)
+
             return {'ok': True, 'message': 'Đã xóa lịch chăm sóc'}
-    
+
     except Exception as e:
         app.logger.error(f'Error managing care schedule: {e}')
         return {'ok': False, 'error': str(e)}, 500
@@ -7333,18 +7704,18 @@ def api_care_schedule():
 def fetch_weather_from_api(city=None, lat=None, lon=None):
     """
     Fetch current weather data from OpenWeatherMap API
-    
+
     Args:
         city: City name (e.g., "Hanoi", "Ho Chi Minh City")
         lat: Latitude
         lon: Longitude
-    
+
     Returns:
         dict: Weather data or None if failed
     """
     if not OPENWEATHER_API_KEY:
         return None
-    
+
     try:
         base_url = "https://api.openweathermap.org/data/2.5/weather"
         params = {
@@ -7352,7 +7723,7 @@ def fetch_weather_from_api(city=None, lat=None, lon=None):
             'units': 'metric',  # Celsius
             'lang': 'vi'  # Vietnamese descriptions
         }
-        
+
         if lat and lon:
             params['lat'] = lat
             params['lon'] = lon
@@ -7360,12 +7731,12 @@ def fetch_weather_from_api(city=None, lat=None, lon=None):
             params['q'] = city
         else:
             params['q'] = 'Hanoi'  # Default
-        
+
         response = requests.get(base_url, params=params, timeout=10)
         response.raise_for_status()
-        
+
         data = response.json()
-        
+
         # Format response
         weather_data = {
             'temperature': data['main']['temp'],
@@ -7381,9 +7752,9 @@ def fetch_weather_from_api(city=None, lat=None, lon=None):
             'rain': data.get('rain', {}).get('1h', 0),  # Rain in last hour
             'timestamp': datetime.utcnow().isoformat()
         }
-        
+
         return weather_data
-    
+
     except requests.exceptions.RequestException as e:
         app.logger.error(f'Weather API request failed: {e}')
         return None
@@ -7395,12 +7766,12 @@ def fetch_weather_from_api(city=None, lat=None, lon=None):
 def assess_disease_risk_from_weather(weather_data):
     """
     Assess tomato disease risk based on weather conditions
-    
+
     Risk factors:
     - High humidity (>80%) + Moderate temp (20-30°C) = High risk for fungal diseases
     - Heavy rain + Wind = High risk for disease spread
     - Very hot (>32°C) + High humidity = High risk for bacterial diseases
-    
+
     Returns:
         dict: {risk_level: 'low'|'medium'|'high', risk_text: str, risk_color: str, recommendations: list}
     """
@@ -7411,15 +7782,15 @@ def assess_disease_risk_from_weather(weather_data):
             'risk_color': 'gray',
             'recommendations': []
         }
-    
+
     temp = weather_data['temperature']
     humidity = weather_data['humidity']
     rain = weather_data.get('rain', 0)
     wind = weather_data['wind_speed']
-    
+
     risk_score = 0
     recommendations = []
-    
+
     # Temperature assessment
     if 20 <= temp <= 30:
         risk_score += 2
@@ -7428,7 +7799,7 @@ def assess_disease_risk_from_weather(weather_data):
         recommendations.append('🌡️ Nhiệt độ cao - Tăng tưới nước, che bóng mát cho cây')
     elif temp < 15:
         recommendations.append('❄️ Nhiệt độ thấp - Che phủ cây vào ban đêm')
-    
+
     # Humidity assessment
     if humidity > 80:
         risk_score += 3
@@ -7438,28 +7809,28 @@ def assess_disease_risk_from_weather(weather_data):
         recommendations.append('💦 Độ ẩm cao - Theo dõi dấu hiệu bệnh, cân nhắc phun phòng ngừa')
     elif humidity < 40:
         recommendations.append('🏜️ Độ ẩm thấp - Tăng tần suất tưới nước')
-    
+
     # Rain assessment
     if rain > 5:
         risk_score += 2
         recommendations.append('🌧️ Mưa nhiều - Đảm bảo thoát nước tốt, tránh úng rễ')
     elif rain > 0:
         risk_score += 1
-    
+
     # Wind assessment
     if wind > 30:
         risk_score += 1
         recommendations.append('💨 Gió mạnh - Kiểm tra giàn đỡ, tránh cây bị gãy')
-    
+
     # Combined high-risk conditions
     if humidity > 80 and 20 <= temp <= 30:
         risk_score += 2
         recommendations.append('⚠️ Điều kiện thuận lợi cho bệnh nấm! Xem xét phun thuốc ngay')
-    
+
     if temp > 32 and humidity > 70:
         risk_score += 2
         recommendations.append('🦠 Nguy cơ bệnh vi khuẩn! Kiểm tra lá vàng, héo')
-    
+
     # Determine risk level
     if risk_score >= 6:
         risk_level = 'high'
@@ -7480,7 +7851,7 @@ def assess_disease_risk_from_weather(weather_data):
         if not recommendations:
             recommendations.append('✅ Điều kiện tốt cho cây trồng')
             recommendations.append('🌱 Duy trì chế độ chăm sóc hiện tại')
-    
+
     return {
         'risk_level': risk_level,
         'risk_text': risk_text,
@@ -7511,7 +7882,7 @@ def load_wallets():
     """Load all wallet data"""
     wallets = {}
     wallet_file = BASE_DIR / 'data' / 'wallets.jsonl'
-    
+
     if wallet_file.exists():
         with open(wallet_file, 'r', encoding='utf-8') as f:
             for line in f:
@@ -7521,7 +7892,7 @@ def load_wallets():
                         wallets[wallet['user_id']] = wallet
                     except json.JSONDecodeError:
                         continue
-    
+
     return wallets
 
 
@@ -7530,7 +7901,7 @@ def save_wallet(wallet):
     wallet_file = BASE_DIR / 'data' / 'wallets.jsonl'
     wallets = load_wallets()
     wallets[wallet['user_id']] = wallet
-    
+
     with open(wallet_file, 'w', encoding='utf-8') as f:
         for w in wallets.values():
             f.write(json.dumps(w, ensure_ascii=False) + '\n')
@@ -7539,7 +7910,7 @@ def save_wallet(wallet):
 def get_user_wallet(user_id):
     """Get or create user wallet"""
     wallets = load_wallets()
-    
+
     if user_id not in wallets:
         wallet = {
             'user_id': user_id,
@@ -7550,26 +7921,26 @@ def get_user_wallet(user_id):
         }
         save_wallet(wallet)
         return wallet
-    
+
     return wallets[user_id]
 
 
 def add_wallet_transaction(user_id, amount, transaction_type, description, reference_id=None):
     """
     Add transaction to wallet history
-    
+
     Args:
         user_id: User ID
         amount: Amount (positive for credit, negative for debit)
         transaction_type: Type (topup, purchase, refund, referral_bonus, etc.)
         description: Description text
         reference_id: Optional reference (order_id, payment_id, etc.)
-    
+
     Returns:
         dict: Transaction record
     """
     transaction_file = BASE_DIR / 'data' / 'wallet_transactions.jsonl'
-    
+
     transaction = {
         'id': str(uuid4()),
         'user_id': user_id,
@@ -7580,18 +7951,18 @@ def add_wallet_transaction(user_id, amount, transaction_type, description, refer
         'timestamp': datetime.utcnow().isoformat(),
         'balance_after': 0.0  # Will be updated
     }
-    
+
     # Update wallet balance
     wallet = get_user_wallet(user_id)
     wallet['balance'] = float(wallet.get('balance', 0)) + float(amount)
     wallet['updated_at'] = datetime.utcnow().isoformat()
     transaction['balance_after'] = wallet['balance']
     save_wallet(wallet)
-    
+
     # Save transaction
     with open(transaction_file, 'a', encoding='utf-8') as f:
         f.write(json.dumps(transaction, ensure_ascii=False) + '\n')
-    
+
     return transaction
 
 
@@ -7599,7 +7970,7 @@ def load_wallet_transactions(user_id=None):
     """Load wallet transactions for a user or all transactions"""
     transactions = []
     transaction_file = BASE_DIR / 'data' / 'wallet_transactions.jsonl'
-    
+
     if transaction_file.exists():
         with open(transaction_file, 'r', encoding='utf-8') as f:
             for line in f:
@@ -7610,7 +7981,7 @@ def load_wallet_transactions(user_id=None):
                             transactions.append(tx)
                     except json.JSONDecodeError:
                         continue
-    
+
     return sorted(transactions, key=lambda x: x['timestamp'], reverse=True)
 
 
@@ -7627,7 +7998,7 @@ def get_user_referral_info(user_id):
     """Get or create user referral info"""
     referral_file = BASE_DIR / 'data' / 'referrals.jsonl'
     referrals = {}
-    
+
     if referral_file.exists():
         with open(referral_file, 'r', encoding='utf-8') as f:
             for line in f:
@@ -7637,14 +8008,14 @@ def get_user_referral_info(user_id):
                         referrals[ref['user_id']] = ref
                     except json.JSONDecodeError:
                         continue
-    
+
     if user_id not in referrals:
         referral_code = generate_referral_code(user_id)
         # Ensure code is unique
         existing_codes = {r['code'] for r in referrals.values()}
         while referral_code in existing_codes:
             referral_code = generate_referral_code(user_id)
-        
+
         referrals[user_id] = {
             'user_id': user_id,
             'code': referral_code,
@@ -7653,28 +8024,28 @@ def get_user_referral_info(user_id):
             'total_earned': 0,
             'created_at': datetime.utcnow().isoformat()
         }
-        
+
         # Save all referrals
         with open(referral_file, 'w', encoding='utf-8') as f:
             for ref in referrals.values():
                 f.write(json.dumps(ref, ensure_ascii=False) + '\n')
-    
+
     return referrals[user_id]
 
 
 def apply_referral_code(user_id, referral_code):
     """
     Apply referral code when new user registers
-    
+
     Returns:
         bool: Success status
     """
     if not referral_code:
         return False
-    
+
     referral_file = BASE_DIR / 'data' / 'referrals.jsonl'
     referrals = {}
-    
+
     if referral_file.exists():
         with open(referral_file, 'r', encoding='utf-8') as f:
             for line in f:
@@ -7684,33 +8055,33 @@ def apply_referral_code(user_id, referral_code):
                         referrals[ref['user_id']] = ref
                     except json.JSONDecodeError:
                         continue
-    
+
     # Find referrer
     referrer_id = None
     for uid, ref in referrals.items():
         if ref['code'] == referral_code.upper():
             referrer_id = uid
             break
-    
+
     if not referrer_id or referrer_id == user_id:
         return False
-    
+
     # Update referrer stats
     referrals[referrer_id]['referral_count'] = referrals[referrer_id].get('referral_count', 0) + 1
-    
+
     # Update new user's referred_by
     if user_id in referrals:
         referrals[user_id]['referred_by'] = referrer_id
-    
+
     # Save
     with open(referral_file, 'w', encoding='utf-8') as f:
         for ref in referrals.values():
             f.write(json.dumps(ref, ensure_ascii=False) + '\n')
-    
+
     # Reward referrer with bonus points and wallet credit
     reward_points = 100
     reward_money = 50000  # 50k VND
-    
+
     try:
         # Add points
         add_points(
@@ -7719,7 +8090,7 @@ def apply_referral_code(user_id, referral_code):
             'referral_bonus',
             f'Thưởng giới thiệu bạn mới'
         )
-        
+
         # Add wallet credit
         add_wallet_transaction(
             referrer_id,
@@ -7728,13 +8099,13 @@ def apply_referral_code(user_id, referral_code):
             f'Thưởng giới thiệu người dùng mới',
             reference_id=user_id
         )
-        
+
         # Update referral stats
         referrals[referrer_id]['total_earned'] = referrals[referrer_id].get('total_earned', 0) + reward_money
         with open(referral_file, 'w', encoding='utf-8') as f:
             for ref in referrals.values():
                 f.write(json.dumps(ref, ensure_ascii=False) + '\n')
-        
+
         # Notify referrer
         create_notification(
             user_id=referrer_id,
@@ -7743,7 +8114,7 @@ def apply_referral_code(user_id, referral_code):
             notification_type='success',
             link='/profile'
         )
-        
+
         # Notify new user
         create_notification(
             user_id=user_id,
@@ -7752,10 +8123,10 @@ def apply_referral_code(user_id, referral_code):
             notification_type='success',
             link='/profile'
         )
-        
+
     except Exception as e:
         app.logger.error(f'Error rewarding referral: {e}')
-    
+
     return True
 
 
@@ -7763,7 +8134,7 @@ def get_referral_leaderboard(limit=10):
     """Get top referrers"""
     referral_file = BASE_DIR / 'data' / 'referrals.jsonl'
     referrals = []
-    
+
     if referral_file.exists():
         with open(referral_file, 'r', encoding='utf-8') as f:
             for line in f:
@@ -7772,14 +8143,14 @@ def get_referral_leaderboard(limit=10):
                         referrals.append(json.loads(line))
                     except json.JSONDecodeError:
                         continue
-    
+
     # Sort by referral count
     referrals.sort(key=lambda x: x.get('referral_count', 0), reverse=True)
-    
+
     # Get user info for top referrers
     users = load_users()
     leaderboard = []
-    
+
     for ref in referrals[:limit]:
         if ref.get('referral_count', 0) > 0:
             user = users.get(ref['user_id'], {})
@@ -7791,7 +8162,7 @@ def get_referral_leaderboard(limit=10):
                 'referral_count': ref.get('referral_count', 0),
                 'total_earned': ref.get('total_earned', 0)
             })
-    
+
     return leaderboard
 
 
@@ -7805,31 +8176,31 @@ ACHIEVEMENTS = {
     'scan_50': {'name': '👨‍🔬 Chuyên gia tập sự', 'desc': 'Quét 50 ảnh', 'points': 200},
     'scan_100': {'name': '🏆 Chuyên gia bệnh hại', 'desc': 'Quét 100 ảnh', 'points': 500},
     'scan_streak_7': {'name': '🔥 Kiên trì 7 ngày', 'desc': 'Quét ảnh 7 ngày liên tiếp', 'points': 100},
-    
+
     # Shopping Achievements
     'first_purchase': {'name': '🛒 Khách hàng mới', 'desc': 'Hoàn thành đơn đầu tiên', 'points': 20},
     'purchase_5': {'name': '💰 Khách quen', 'desc': 'Mua 5 đơn hàng', 'points': 100},
     'purchase_10': {'name': '👑 VIP', 'desc': 'Mua 10 đơn hàng', 'points': 300},
     'big_spender': {'name': '💎 Đại gia', 'desc': 'Tổng chi tiêu >1M', 'points': 500},
-    
+
     # Community Achievements
     'first_post': {'name': '✍️ Bài viết đầu tiên', 'desc': 'Đăng bài đầu tiên', 'points': 15},
     'post_10': {'name': '📝 Người viết', 'desc': 'Đăng 10 bài viết', 'points': 75},
     'popular_post': {'name': '⭐ Bài hot', 'desc': 'Bài viết có >20 likes', 'points': 100},
     'first_comment': {'name': '💬 Bình luận đầu tiên', 'desc': 'Bình luận lần đầu', 'points': 10},
     'active_commenter': {'name': '🗣️ Người hay bình luận', 'desc': 'Bình luận 50 lần', 'points': 100},
-    
+
     # Game Achievements
     'quiz_master': {'name': '🧠 Bậc thầy', 'desc': 'Hoàn thành quiz 10/10', 'points': 150},
     'memory_pro': {'name': '🎮 Trí nhớ siêu hạng', 'desc': 'Memory game <20s', 'points': 100},
     'farm_beginner': {'name': '🌱 Nông dân mới', 'desc': 'Thu hoạch 10 cây', 'points': 50},
     'farm_expert': {'name': '🚜 Nông dân chuyên nghiệp', 'desc': 'Thu hoạch 100 cây', 'points': 300},
-    
+
     # Referral Achievements
     'first_referral': {'name': '🤝 Người giới thiệu', 'desc': 'Giới thiệu 1 người', 'points': 50},
     'referral_5': {'name': '📢 Đại sứ thương hiệu', 'desc': 'Giới thiệu 5 người', 'points': 250},
     'referral_10': {'name': '🌟 Super Referrer', 'desc': 'Giới thiệu 10 người', 'points': 600},
-    
+
     # Loyalty Achievements
     'loyal_30': {'name': '📅 Người dùng trung thành', 'desc': 'Dùng app 30 ngày', 'points': 200},
     'loyal_90': {'name': '💪 Người dùng cống hiến', 'desc': 'Dùng app 90 ngày', 'points': 500},
@@ -7840,28 +8211,28 @@ ACHIEVEMENTS = {
 def check_and_award_achievements(user_id, event_type, event_data=None):
     """
     Check and award achievements based on user activity
-    
+
     Args:
         user_id: User ID
         event_type: Type of event (scan, purchase, post, comment, etc.)
         event_data: Additional event data (optional)
-    
+
     Returns:
         list: List of newly unlocked achievements
     """
     users = load_users()
     user = users.get(user_id, {})
-    
+
     unlocked = user.get('achievements', [])
     new_achievements = []
-    
+
     # Get user stats
     history = load_user_history(user_id)
     orders = [o for o in load_orders() if o.get('user_id') == user_id and o.get('status') == 'completed']
     posts = [p for p in load_posts() if p.get('author_id') == user_id]
     comments = [c for c in load_post_comments() if c.get('user_id') == user_id]
     referral_info = get_user_referral_info(user_id)
-    
+
     # Check scan achievements
     scan_count = len(history)
     if scan_count >= 1 and 'first_scan' not in unlocked:
@@ -7872,11 +8243,11 @@ def check_and_award_achievements(user_id, event_type, event_data=None):
         new_achievements.append('scan_50')
     if scan_count >= 100 and 'scan_100' not in unlocked:
         new_achievements.append('scan_100')
-    
+
     # Check purchase achievements
     purchase_count = len(orders)
     total_spent = sum(o.get('total', 0) for o in orders)
-    
+
     if purchase_count >= 1 and 'first_purchase' not in unlocked:
         new_achievements.append('first_purchase')
     if purchase_count >= 5 and 'purchase_5' not in unlocked:
@@ -7885,11 +8256,11 @@ def check_and_award_achievements(user_id, event_type, event_data=None):
         new_achievements.append('purchase_10')
     if total_spent >= 1000000 and 'big_spender' not in unlocked:
         new_achievements.append('big_spender')
-    
+
     # Check community achievements
     post_count = len(posts)
     comment_count = len(comments)
-    
+
     if post_count >= 1 and 'first_post' not in unlocked:
         new_achievements.append('first_post')
     if post_count >= 10 and 'post_10' not in unlocked:
@@ -7898,13 +8269,13 @@ def check_and_award_achievements(user_id, event_type, event_data=None):
         new_achievements.append('first_comment')
     if comment_count >= 50 and 'active_commenter' not in unlocked:
         new_achievements.append('active_commenter')
-    
+
     # Check popular post
     for post in posts:
         if post.get('likes', 0) >= 20 and 'popular_post' not in unlocked:
             new_achievements.append('popular_post')
             break
-    
+
     # Check referral achievements
     referral_count = referral_info.get('referral_count', 0)
     if referral_count >= 1 and 'first_referral' not in unlocked:
@@ -7913,32 +8284,32 @@ def check_and_award_achievements(user_id, event_type, event_data=None):
         new_achievements.append('referral_5')
     if referral_count >= 10 and 'referral_10' not in unlocked:
         new_achievements.append('referral_10')
-    
+
     # Check loyalty achievements
     user_created = datetime.fromisoformat(user.get('created_at', datetime.utcnow().isoformat()))
     days_since_join = (datetime.utcnow() - user_created).days
-    
+
     if days_since_join >= 30 and 'loyal_30' not in unlocked:
         new_achievements.append('loyal_30')
     if days_since_join >= 90 and 'loyal_90' not in unlocked:
         new_achievements.append('loyal_90')
     if days_since_join >= 365 and 'loyal_365' not in unlocked:
         new_achievements.append('loyal_365')
-    
+
     # Award new achievements
     if new_achievements:
         user['achievements'] = unlocked + new_achievements
         users[user_id] = user
         save_users(users)
-        
+
         # Award points and notifications
         for ach in new_achievements:
             ach_data = ACHIEVEMENTS.get(ach, {})
             points = ach_data.get('points', 0)
-            
+
             if points > 0:
                 add_points(user_id, points, 'achievement', f'Mở khóa: {ach_data.get("name", ach)}')
-            
+
             create_notification(
                 user_id=user_id,
                 title=f'🏆 Achievement Unlocked!',
@@ -7946,7 +8317,7 @@ def check_and_award_achievements(user_id, event_type, event_data=None):
                 notification_type='success',
                 link='/profile'
             )
-    
+
     return new_achievements
 
 
@@ -7965,9 +8336,9 @@ def load_user_quest_progress(user_id, date_str=None):
     """Load user's quest progress for a specific date"""
     if date_str is None:
         date_str = datetime.utcnow().strftime('%Y-%m-%d')
-    
+
     quest_file = BASE_DIR / 'data' / 'quest_progress.jsonl'
-    
+
     if quest_file.exists():
         with open(quest_file, 'r', encoding='utf-8') as f:
             for line in f:
@@ -7978,7 +8349,7 @@ def load_user_quest_progress(user_id, date_str=None):
                             return progress
                     except json.JSONDecodeError:
                         continue
-    
+
     # Create new progress for today
     return {
         'user_id': user_id,
@@ -7992,25 +8363,25 @@ def update_quest_progress(user_id, quest_type, increment=1):
     """Update progress for daily quests"""
     date_str = datetime.utcnow().strftime('%Y-%m-%d')
     progress = load_user_quest_progress(user_id, date_str)
-    
+
     newly_completed = []
-    
+
     # Update relevant quests
     for quest in DAILY_QUESTS:
         if quest['type'] == quest_type:
             quest_id = quest['id']
             if not progress['quests'][quest_id]['completed']:
                 progress['quests'][quest_id]['progress'] += increment
-                
+
                 # Check if completed
                 if progress['quests'][quest_id]['progress'] >= quest['target']:
                     progress['quests'][quest_id]['completed'] = True
                     newly_completed.append(quest)
-    
+
     # Save progress
     progress['updated_at'] = datetime.utcnow().isoformat()
     quest_file = BASE_DIR / 'data' / 'quest_progress.jsonl'
-    
+
     # Read all progress, update this user's today progress
     all_progress = []
     found = False
@@ -8027,14 +8398,14 @@ def update_quest_progress(user_id, quest_type, increment=1):
                             all_progress.append(p)
                     except json.JSONDecodeError:
                         continue
-    
+
     if not found:
         all_progress.append(progress)
-    
+
     with open(quest_file, 'w', encoding='utf-8') as f:
         for p in all_progress:
             f.write(json.dumps(p, ensure_ascii=False) + '\n')
-    
+
     # Award rewards for completed quests
     for quest in newly_completed:
         add_points(user_id, quest['reward'], 'daily_quest', f'Hoàn thành: {quest["title"]}')
@@ -8045,7 +8416,7 @@ def update_quest_progress(user_id, quest_type, increment=1):
             notification_type='success',
             link='/game'
         )
-    
+
     return newly_completed
 
 
@@ -8053,7 +8424,7 @@ def get_user_daily_quests(user_id):
     """Get user's daily quests with progress"""
     try:
         progress = load_user_quest_progress(user_id)
-        
+
         quests_with_progress = []
         for quest in DAILY_QUESTS:
             q = quest.copy()
@@ -8063,7 +8434,7 @@ def get_user_daily_quests(user_id):
             q['completed'] = quest_progress.get('completed', False)
             q['percentage'] = min(100, int(q['progress'] / q['target'] * 100)) if q['target'] > 0 else 0
             quests_with_progress.append(q)
-        
+
         return quests_with_progress
     except Exception as e:
         app.logger.error(f'Error getting daily quests: {e}')
@@ -8081,7 +8452,7 @@ def get_user_daily_quests(user_id):
 def get_farmer_dashboard_data(user_id):
     """
     Get comprehensive dashboard data for farmer
-    
+
     Returns:
         dict: Dashboard metrics and charts data
     """
@@ -8089,17 +8460,17 @@ def get_farmer_dashboard_data(user_id):
         # Load user data
         history = load_user_history(user_id)
         farm_progress = load_farm_progress(user_id)
-        
+
         # Overall stats
         total_scans = len(history)
-        
+
         # Disease distribution
         disease_counts = Counter([h.get('disease', 'Unknown') for h in history])
         disease_distribution = [
             {'disease': disease, 'count': count, 'percentage': round(count/total_scans*100, 1) if total_scans > 0 else 0}
             for disease, count in disease_counts.most_common()
         ]
-        
+
         # Scan timeline (last 30 days)
         today = datetime.utcnow()
         timeline = []
@@ -8112,22 +8483,22 @@ def get_farmer_dashboard_data(user_id):
                 'healthy': len([h for h in scans if h.get('disease') == 'Healthy']),
                 'diseased': len([h for h in scans if h.get('disease') != 'Healthy'])
             })
-        
+
         # Model performance
         model_usage = Counter([h.get('model', 'Unknown') for h in history])
         model_stats = [
             {'model': model, 'usage': count}
             for model, count in model_usage.most_common()
         ]
-        
+
         # Severity distribution
         severity_counts = Counter([h.get('severity', 'Unknown') for h in history])
-        
+
         # Health score (based on recent scans)
         recent_scans = [h for h in history if (datetime.utcnow() - datetime.fromisoformat(h.get('timestamp', datetime.utcnow().isoformat()))).days <= 7]
         healthy_count = len([h for h in recent_scans if h.get('disease') == 'Healthy'])
         health_score = int((healthy_count / len(recent_scans) * 100)) if recent_scans else 100
-        
+
         # Farm game stats - FIXED: Handle farm_progress correctly (it's a dict, not a list)
         if farm_progress and isinstance(farm_progress, dict):
             plants_list = farm_progress.get('plants', [])
@@ -8136,7 +8507,7 @@ def get_farmer_dashboard_data(user_id):
         else:
             total_harvested = 0
             active_plants = 0
-        
+
         # Calculate streak (consecutive days with scans)
         streak = 0
         current_date = today
@@ -8148,7 +8519,7 @@ def get_farmer_dashboard_data(user_id):
                 current_date -= timedelta(days=1)
             else:
                 break
-        
+
         return {
             'overview': {
                 'total_scans': total_scans,
@@ -8175,7 +8546,7 @@ def get_farmer_dashboard_data(user_id):
                 for h in sorted(history, key=lambda x: x.get('timestamp', ''), reverse=True)[:10]
             ]
         }
-    
+
     except Exception as e:
         app.logger.error(f'Error generating dashboard data: {e}')
         return None
@@ -8187,7 +8558,7 @@ def load_care_schedule(user_id):
     """Load user's care calendar schedule"""
     schedule_file = BASE_DIR / 'data' / 'care_schedules.jsonl'
     schedules = []
-    
+
     if schedule_file.exists():
         with open(schedule_file, 'r', encoding='utf-8') as f:
             for line in f:
@@ -8198,14 +8569,62 @@ def load_care_schedule(user_id):
                             schedules.append(schedule)
                     except json.JSONDecodeError:
                         continue
-    
+
     return sorted(schedules, key=lambda x: x.get('next_due', ''))
+
+
+def _load_all_care_schedules():
+    schedule_file = BASE_DIR / 'data' / 'care_schedules.jsonl'
+    schedules = []
+    if schedule_file.exists():
+        with open(schedule_file, 'r', encoding='utf-8') as f:
+            for line in f:
+                if line.strip():
+                    try:
+                        schedules.append(json.loads(line))
+                    except json.JSONDecodeError:
+                        continue
+    return schedules
+
+
+def _save_all_care_schedules(schedules):
+    schedule_file = BASE_DIR / 'data' / 'care_schedules.jsonl'
+    schedule_file.parent.mkdir(parents=True, exist_ok=True)
+    with open(schedule_file, 'w', encoding='utf-8') as f:
+        for schedule in schedules:
+            f.write(json.dumps(schedule, ensure_ascii=False) + '\n')
+
+
+def _parse_schedule_datetime(value):
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(value).replace('Z', '+00:00'))
+        if parsed.tzinfo:
+            parsed = parsed.astimezone().replace(tzinfo=None)
+        return parsed
+    except (TypeError, ValueError):
+        return None
+
+
+def _next_care_due(current_due, frequency):
+    if frequency == 'daily':
+        return current_due + timedelta(days=1)
+    if frequency == 'weekly':
+        return current_due + timedelta(weeks=1)
+    if frequency == 'monthly':
+        month = current_due.month % 12 + 1
+        year = current_due.year + (1 if current_due.month == 12 else 0)
+        day = min(current_due.day, [31, 29 if year % 4 == 0 else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1])
+        return current_due.replace(year=year, month=month, day=day)
+    return current_due
 
 
 def save_care_schedule(schedule):
     """Save care schedule entry"""
     schedule_file = BASE_DIR / 'data' / 'care_schedules.jsonl'
-    
+    schedule_file.parent.mkdir(parents=True, exist_ok=True)
+
     # Read existing schedules
     schedules = []
     if schedule_file.exists():
@@ -8216,7 +8635,7 @@ def save_care_schedule(schedule):
                         schedules.append(json.loads(line))
                     except json.JSONDecodeError:
                         continue
-    
+
     # Update or add schedule
     found = False
     for i, s in enumerate(schedules):
@@ -8224,10 +8643,10 @@ def save_care_schedule(schedule):
             schedules[i] = schedule
             found = True
             break
-    
+
     if not found:
         schedules.append(schedule)
-    
+
     # Save all
     with open(schedule_file, 'w', encoding='utf-8') as f:
         for s in schedules:
@@ -8238,16 +8657,18 @@ def get_upcoming_care_tasks(user_id, days_ahead=7):
     """Get upcoming care tasks for the next N days"""
     schedules = load_care_schedule(user_id)
     upcoming = []
-    
+
     now = datetime.utcnow()
     cutoff = now + timedelta(days=days_ahead)
-    
+
     for schedule in schedules:
         if not schedule.get('active', True):
             continue
-        
-        next_due = datetime.fromisoformat(schedule.get('next_due', now.isoformat()))
-        
+
+        next_due = _parse_schedule_datetime(schedule.get('next_due'))
+        if not next_due:
+            continue
+
         if now <= next_due <= cutoff:
             days_until = (next_due - now).days
             upcoming.append({
@@ -8263,8 +8684,50 @@ def get_upcoming_care_tasks(user_id, days_ahead=7):
                 'days_until': -days_overdue,
                 'overdue': True
             })
-    
+
     return sorted(upcoming, key=lambda x: x['days_until'])
+
+def create_due_care_notifications(user_id, tasks):
+    """Create at most one in-app reminder per care task and UTC day."""
+    notifications_file = BASE_DIR / 'data' / 'notifications.jsonl'
+    today = datetime.utcnow().date().isoformat()
+    existing = []
+    if notifications_file.exists():
+        with open(notifications_file, 'r', encoding='utf-8') as f:
+            for line in f:
+                if not line.strip():
+                    continue
+                try:
+                    existing.append(json.loads(line))
+                except json.JSONDecodeError:
+                    continue
+
+    created = 0
+    for task in tasks:
+        if not task.get('overdue') and task.get('days_until', 99) > 0:
+            continue
+        title = '🌱 Nhắc chăm sóc cây'
+        message = (
+            f"Việc '{task.get('title', 'chăm sóc cây')}' đã đến hạn."
+            if task.get('overdue') or task.get('days_until') == 0
+            else f"Việc '{task.get('title', 'chăm sóc cây')}' sắp đến hạn."
+        )
+        already_sent = any(
+            item.get('user_id') == user_id
+            and item.get('title') == title
+            and item.get('message') == message
+            and str(item.get('timestamp', '')).startswith(today)
+            for item in existing
+        )
+        if not already_sent and create_notification(
+            user_id=user_id,
+            title=title,
+            message=message,
+            notification_type='warning',
+            link='/crop-management'
+        ):
+            created += 1
+    return created
 
 
 # ==================== Wiki Knowledge Base ====================
@@ -8273,7 +8736,7 @@ def load_wiki_articles():
     """Load all wiki articles"""
     articles = []
     wiki_file = BASE_DIR / 'data' / 'wiki_articles.jsonl'
-    
+
     if wiki_file.exists():
         with open(wiki_file, 'r', encoding='utf-8') as f:
             for line in f:
@@ -8282,7 +8745,7 @@ def load_wiki_articles():
                         articles.append(json.loads(line))
                     except json.JSONDecodeError:
                         continue
-    
+
     return articles
 
 def get_wiki_article_by_id(article_id):
@@ -8305,7 +8768,7 @@ def save_wiki_articles(articles):
     """Save all wiki articles"""
     wiki_file = BASE_DIR / 'data' / 'wiki_articles.jsonl'
     wiki_file.parent.mkdir(parents=True, exist_ok=True)
-    
+
     with open(wiki_file, 'w', encoding='utf-8') as f:
         for article in articles:
             f.write(json.dumps(article, ensure_ascii=False) + '\n')
@@ -8344,7 +8807,7 @@ def toggle_wiki_like(article_id, user_id):
             if article['id'] == article_id:
                 if 'liked_by' not in article:
                     article['liked_by'] = []
-                
+
                 if user_id in article['liked_by']:
                     article['liked_by'].remove(user_id)
                     article['likes'] = len(article['liked_by'])
@@ -8353,9 +8816,9 @@ def toggle_wiki_like(article_id, user_id):
                     article['liked_by'].append(user_id)
                     article['likes'] = len(article['liked_by'])
                     liked = True
-                
+
                 break
-        
+
         save_wiki_articles(articles)
         return liked
     except Exception as e:
@@ -8366,35 +8829,35 @@ def search_wiki_articles(query):
     """Search wiki articles by title, content, tags, category"""
     articles = load_wiki_articles()
     query_lower = query.lower()
-    
+
     results = []
     for article in articles:
         score = 0
-        
+
         # Search in title (highest weight)
         if query_lower in article.get('title', '').lower():
             score += 10
-        
+
         # Search in content
         if query_lower in article.get('content', '').lower():
             score += 5
-        
+
         # Search in tags
         for tag in article.get('tags', []):
             if query_lower in tag.lower():
                 score += 3
-        
+
         # Search in category
         if query_lower in article.get('category', '').lower():
             score += 2
-        
+
         if score > 0:
             article['search_score'] = score
             results.append(article)
-    
+
     # Sort by score (descending)
     results.sort(key=lambda x: x['search_score'], reverse=True)
-    
+
     return results
 
 def get_wiki_categories():
@@ -8421,27 +8884,27 @@ def wiki_index():
     """Wiki home page"""
     try:
         articles = load_wiki_articles()
-        
+
         # Sort by views (popular) and featured
         featured_articles = [a for a in articles if a.get('featured', False)]
         popular_articles = sorted(articles, key=lambda x: x.get('views', 0), reverse=True)[:6]
         recent_articles = sorted(articles, key=lambda x: x.get('created_at', ''), reverse=True)[:6]
-        
+
         categories = get_wiki_categories()
         tags = get_wiki_tags()
-        
+
         # Get search query if exists
         query = request.args.get('q', '').strip()
         category = request.args.get('category', '').strip()
         tag = request.args.get('tag', '').strip()
-        
+
         if query:
             articles = search_wiki_articles(query)
         elif category:
             articles = [a for a in articles if a.get('category') == category]
         elif tag:
             articles = [a for a in articles if tag in a.get('tags', [])]
-        
+
         return render_template('wiki_index.html',
                              articles=articles,
                              featured_articles=featured_articles,
@@ -8462,20 +8925,20 @@ def wiki_article(slug):
     """View a wiki article"""
     try:
         article = get_wiki_article_by_slug(slug)
-        
+
         if not article:
             flash('Không tìm thấy bài viết', 'warning')
             return redirect(url_for('wiki_index'))
-        
+
         # Increment views
         increment_wiki_views(article['id'])
         article['views'] = article.get('views', 0) + 1
-        
+
         # Get user like status
         user_liked = False
         if 'user_id' in session:
             user_liked = session['user_id'] in article.get('liked_by', [])
-        
+
         # Get related articles (same category or tags)
         all_articles = load_wiki_articles()
         related = []
@@ -8489,10 +8952,10 @@ def wiki_article(slug):
                 if score > 0:
                     a['relevance_score'] = score
                     related.append(a)
-        
+
         related.sort(key=lambda x: x.get('relevance_score', 0), reverse=True)
         related = related[:5]
-        
+
         # Render markdown content
         if markdown:
             try:
@@ -8506,7 +8969,7 @@ def wiki_article(slug):
             content = content.replace('\n\n', '</p><p>')
             content = content.replace('\n', '<br>')
             article['content_html'] = f'<p>{content}</p>'
-        
+
         return render_template('wiki_article.html',
                              article=article,
                              related_articles=related,
@@ -8522,13 +8985,13 @@ def wiki_like(article_id):
     try:
         if 'user_id' not in session:
             return {'success': False, 'message': 'Vui lòng đăng nhập'}, 401
-        
+
         user_id = session['user_id']
         liked = toggle_wiki_like(article_id, user_id)
-        
+
         article = get_wiki_article_by_id(article_id)
         likes = article.get('likes', 0) if article else 0
-        
+
         return {
             'success': True,
             'liked': liked,
@@ -8544,7 +9007,7 @@ def wiki_feedback(article_id):
     try:
         data = request.get_json()
         helpful = data.get('helpful', False)
-        
+
         # Update article feedback count
         article = get_wiki_article_by_id(article_id)
         if article:
@@ -8552,14 +9015,14 @@ def wiki_feedback(article_id):
                 article['helpful_count'] = 0
             if 'not_helpful_count' not in article:
                 article['not_helpful_count'] = 0
-            
+
             if helpful:
                 article['helpful_count'] += 1
             else:
                 article['not_helpful_count'] += 1
-            
+
             update_wiki_article(article)
-        
+
         return {'success': True}
     except Exception as e:
         app.logger.error(f'Error recording wiki feedback: {e}')
@@ -8571,19 +9034,19 @@ def admin_orders():
     """Admin orders management page"""
     try:
         orders = load_orders()
-        
+
         # Sort by timestamp descending
         orders = sorted(orders, key=lambda x: x.get('timestamp', ''), reverse=True)
-        
+
         # Calculate statistics
         total_orders = len(orders)
         total_revenue = sum(o.get('total', 0) for o in orders)
-        
+
         pending_orders = [o for o in orders if o.get('status') == 'pending']
         processing_orders = [o for o in orders if o.get('status') == 'processing']
         shipped_orders = [o for o in orders if o.get('status') == 'shipped']
         delivered_orders = [o for o in orders if o.get('status') == 'delivered']
-        
+
         stats = {
             'total': total_orders,
             'revenue': total_revenue,
@@ -8592,7 +9055,7 @@ def admin_orders():
             'shipped': len(shipped_orders),
             'delivered': len(delivered_orders)
         }
-        
+
         return render_template('admin_orders.html', orders=orders, stats=stats)
     except Exception as e:
         app.logger.error(f'Error loading orders: {e}')
@@ -8770,7 +9233,7 @@ def admin_update_order_status(order_id):
     try:
         new_status = request.form.get('status')
         admin_note = request.form.get('note', '')
-        
+
         if update_order_status_new(order_id, new_status, admin_note):
             flash(f'Đã cập nhật trạng thái đơn hàng #{order_id}', 'success')
         else:
@@ -8778,7 +9241,7 @@ def admin_update_order_status(order_id):
     except Exception as e:
         app.logger.error(f'Error updating order status: {e}')
         flash('Lỗi khi cập nhật trạng thái', 'error')
-    
+
     return redirect(url_for('admin_order_detail', order_id=order_id))
 
 
@@ -8902,7 +9365,7 @@ def admin_products():
             current_filter_args['f_no_variant'] = '1'
 
         current_products_url = url_for('admin_products', **current_filter_args) if current_filter_args else url_for('admin_products')
-        
+
         return render_template(
             'admin_products.html',
             products=products,
@@ -8951,7 +9414,6 @@ def admin_add_product():
 
             product_data = {
                 'name': request.form.get('name', '').strip(),
-                'category': request.form.get('category', 'pesticide'),
                 'price': int(request.form.get('price', 0)),
                 'description': request.form.get('description', '').strip(),
                 'image': request.form.get('image', 'images/tomato.jpg'),
@@ -8964,7 +9426,7 @@ def admin_add_product():
 
             if variants:
                 product_data['variants'] = variants
-            
+
             save_product(product_data)
             flash('Đã thêm sản phẩm thành công', 'success')
             if next_url.startswith('/admin/products'):
@@ -8973,7 +9435,7 @@ def admin_add_product():
         except Exception as e:
             app.logger.error(f'Error adding product: {e}')
             flash('Lỗi khi thêm sản phẩm', 'error')
-    
+
     return render_template('admin_product_form.html', product=None, next_url=next_url)
 
 @app.route('/admin/product/<int:product_id>/edit', methods=['GET', 'POST'])
@@ -8987,7 +9449,7 @@ def admin_edit_product(product_id):
         if next_url.startswith('/admin/products'):
             return redirect(next_url)
         return redirect(url_for('admin_products'))
-    
+
     if request.method == 'POST':
         try:
             variants = parse_variant_lines(request.form.get('variants_text', ''))
@@ -9004,7 +9466,7 @@ def admin_edit_product(product_id):
                 product.pop('variants', None)
                 product['stock'] = int(request.form.get('stock', 0))
             product['status'] = request.form.get('status', 'active')
-            
+
             save_product(product)
             flash('Đã cập nhật sản phẩm thành công', 'success')
             if next_url.startswith('/admin/products'):
@@ -9013,7 +9475,7 @@ def admin_edit_product(product_id):
         except Exception as e:
             app.logger.error(f'Error updating product: {e}')
             flash('Lỗi khi cập nhật sản phẩm', 'error')
-    
+
     return render_template('admin_product_form.html', product=product, next_url=next_url)
 
 @app.route('/admin/product/<int:product_id>/delete', methods=['POST'])
@@ -9027,7 +9489,7 @@ def admin_delete_product(product_id):
     except Exception as e:
         app.logger.error(f'Error deleting product: {e}')
         flash('Lỗi khi xóa sản phẩm', 'error')
-    
+
     if next_url.startswith('/admin/products'):
         return redirect(next_url)
     return redirect(url_for('admin_products'))
@@ -9039,7 +9501,7 @@ def load_reviews(product_id=None):
     """Load reviews"""
     reviews = []
     reviews_file = BASE_DIR / 'data' / 'reviews.jsonl'
-    
+
     if reviews_file.exists():
         with open(reviews_file, 'r', encoding='utf-8') as f:
             for line in f:
@@ -9047,35 +9509,35 @@ def load_reviews(product_id=None):
                     review = json.loads(line)
                     if product_id is None or review['product_id'] == product_id:
                         reviews.append(review)
-    
+
     return reviews
 
 def save_review(review_data):
     """Save review"""
     reviews_file = BASE_DIR / 'data' / 'reviews.jsonl'
-    
+
     # Generate ID
     reviews = load_reviews()
     max_id = max([r.get('id', 0) for r in reviews], default=0)
     review_data['id'] = max_id + 1
     review_data['created_at'] = datetime.utcnow().isoformat()
     review_data['status'] = 'approved'  # Auto-approve for now
-    
+
     # Save
     with open(reviews_file, 'a', encoding='utf-8') as f:
         f.write(json.dumps(review_data, ensure_ascii=False) + '\n')
-    
+
     # Update product rating
     product_id = review_data['product_id']
     product_reviews = load_reviews(product_id)
     avg_rating = sum(r['rating'] for r in product_reviews) / len(product_reviews)
-    
+
     product = get_product_by_id(product_id)
     if product:
         product['rating_avg'] = round(avg_rating, 1)
         product['rating_count'] = len(product_reviews)
         save_product(product)
-    
+
     return review_data
 
 @app.route('/api/product/<int:product_id>/reviews', methods=['GET'])
@@ -9084,7 +9546,7 @@ def api_get_reviews(product_id):
     try:
         reviews = load_reviews(product_id)
         reviews = sorted(reviews, key=lambda x: x.get('created_at', ''), reverse=True)
-        
+
         return {'ok': True, 'reviews': reviews}
     except Exception as e:
         app.logger.error(f'Error loading reviews: {e}')
@@ -9097,10 +9559,10 @@ def api_add_review(product_id):
     try:
         if session.get('is_admin'):
             return {'ok': False, 'error': 'Admin không thể đánh giá sản phẩm'}, 403
-        
+
         user_id = session.get('user_id')
         user = get_user_by_id(user_id)
-        
+
         # Handle both JSON and form data
         if request.is_json:
             data = request.get_json()
@@ -9110,15 +9572,15 @@ def api_add_review(product_id):
         else:
             rating = int(request.form.get('rating', 5))
             comment = request.form.get('comment', '').strip()
-            
+
             # Handle image uploads
             images = []
             uploaded_files = request.files.getlist('images')
-            
+
             if uploaded_files:
                 review_images_dir = BASE_DIR / 'static' / 'uploaded' / 'reviews'
                 review_images_dir.mkdir(parents=True, exist_ok=True)
-                
+
                 for file in uploaded_files[:5]:  # Max 5 images per review
                     if file and file.filename and allowed_file(file.filename):
                         try:
@@ -9126,23 +9588,23 @@ def api_add_review(product_id):
                             ext = file.filename.rsplit('.', 1)[1].lower()
                             filename = f"review_{user_id}_{product_id}_{uuid4().hex[:8]}.{ext}"
                             filepath = review_images_dir / filename
-                            
+
                             # Save file
                             file.save(str(filepath))
-                            
+
                             # Store relative URL
                             images.append(f"uploaded/reviews/{filename}")
                         except Exception as e:
                             app.logger.error(f'Error saving review image: {e}')
-        
+
         if rating < 1 or rating > 5:
             return {'ok': False, 'error': 'Đánh giá phải từ 1-5 sao'}, 400
-        
+
         # Check if already reviewed
         user_reviews = [r for r in load_reviews(product_id) if r['user_id'] == user_id]
         if user_reviews:
             return {'ok': False, 'error': 'Bạn đã đánh giá sản phẩm này rồi'}, 400
-        
+
         review_data = {
             'product_id': product_id,
             'user_id': user_id,
@@ -9151,9 +9613,9 @@ def api_add_review(product_id):
             'comment': comment,
             'images': images
         }
-        
+
         save_review(review_data)
-        
+
         # Award points for review (more points if includes images)
         try:
             points = 20 if images else 15
@@ -9163,7 +9625,7 @@ def api_add_review(product_id):
                 session['user_points'] = user.get('points', 0)
         except Exception as e:
             app.logger.error(f'Failed to award review points: {e}')
-        
+
         return {'ok': True, 'message': 'Đã thêm đánh giá thành công', 'images_count': len(images)}
     except Exception as e:
         app.logger.error(f'Error adding review: {e}')
@@ -9176,11 +9638,11 @@ def api_add_review(product_id):
 def load_translations():
     """Load translations from JSON file"""
     translations_file = BASE_DIR / 'data' / 'translations.json'
-    
+
     if translations_file.exists():
         with open(translations_file, 'r', encoding='utf-8') as f:
             return json.load(f)
-    
+
     # Default fallback
     return {'vi': {}, 'en': {}}
 
@@ -9191,28 +9653,28 @@ def get_translation(key, lang=None):
     """Get translation for a key in specified language"""
     if lang is None:
         lang = session.get('language', 'vi')
-    
+
     # Navigate nested keys like 'nav.home'
     keys = key.split('.')
     trans = TRANSLATIONS.get(lang, {})
-    
+
     for k in keys:
         if isinstance(trans, dict):
             trans = trans.get(k, key)
         else:
             return key
-    
+
     return trans if trans else key
 
 @app.context_processor
 def inject_language():
     """Inject language utilities into all templates"""
     current_lang = session.get('language', 'vi')
-    
+
     def t(key):
         """Translation helper function"""
         return get_translation(key, current_lang)
-    
+
     return {
         'current_lang': current_lang,
         't': t,
@@ -9225,7 +9687,7 @@ def set_language(lang):
     if lang in ['vi', 'en']:
         session['language'] = lang
         flash(f'Ngôn ngữ đã được thay đổi / Language changed', 'success')
-    
+
     # Redirect to referrer or home
     return redirect(request.referrer or url_for('index'))
 
@@ -9237,7 +9699,7 @@ def load_points_history(user_id=None):
     history = _load_jsonl_records(POINTS_HISTORY_FILE)
     if user_id is not None:
         history = [entry for entry in history if entry.get('user_id') == user_id]
-    
+
     # Sort by created_at descending
     history.sort(key=lambda x: x.get('created_at', ''), reverse=True)
     return history
@@ -9245,15 +9707,15 @@ def load_points_history(user_id=None):
 def save_points_entry(entry):
     """Save a points history entry"""
     points_file = POINTS_HISTORY_FILE
-    
+
     # Generate ID if not exists
     if 'id' not in entry:
         entry['id'] = _generate_next_prefixed_id(load_points_history(), 'id', 'PH', 3)
-    
+
     # Add timestamp if not exists
     if 'created_at' not in entry:
         entry['created_at'] = datetime.now().isoformat()
-    
+
     _append_jsonl_record(points_file, entry)
 
 def add_points(user_id, points, action, description):
@@ -9266,14 +9728,14 @@ def add_points(user_id, points, action, description):
             if user.get('id') == user_id:
                 user['points'] = user.get('points', 0) + points
                 updated = True
-        
+
         if not updated:
             return False
-        
+
         # Save updated users
         if not save_users(users):
             return False
-        
+
         # Record history
         save_points_entry({
             'user_id': user_id,
@@ -9281,7 +9743,7 @@ def add_points(user_id, points, action, description):
             'action': action,
             'description': description
         })
-        
+
         app.logger.info(f'Added {points} points to user {user_id} for {action}')
         return True
     except Exception as e:
@@ -9343,7 +9805,7 @@ def get_leaderboard(limit=10):
             for user in load_users()
             if user.get('id')
         ]
-        
+
         # Sort by points descending
         users.sort(key=lambda x: x['points'], reverse=True)
         return users[:limit]
@@ -9360,27 +9822,27 @@ def points_dashboard():
     if session.get('is_admin'):
         flash('Admin không có quyền truy cập chức năng này', 'error')
         return redirect(url_for('index'))
-    
+
     user_id = session['user_id']
     user = get_user_by_id(user_id)
-    
+
     if not user:
         flash('Không tìm thấy thông tin người dùng', 'error')
         return redirect(url_for('index'))
-    
+
     # Get points history
     history = load_points_history(user_id)
-    
+
     # Get leaderboard
     leaderboard = get_leaderboard(10)
-    
+
     # Find user rank
     user_rank = None
     for idx, entry in enumerate(leaderboard, 1):
         if entry['user_id'] == user_id:
             user_rank = idx
             break
-    
+
     # Redemption options
     redemption_options = [
         {'id': 'coupon_5k', 'name': 'Mã giảm 5.000đ', 'points': 50, 'value': 5000},
@@ -9390,8 +9852,8 @@ def points_dashboard():
         {'id': 'coupon_30k', 'name': 'Mã giảm 30.000đ', 'points': 300, 'value': 30000},
         {'id': 'coupon_50k', 'name': 'Mã giảm 50.000đ', 'points': 500, 'value': 50000},
     ]
-    
-    return render_template('points.html', 
+
+    return render_template('points.html',
                          user=user,
                          history=history,
                          leaderboard=leaderboard,
@@ -9405,11 +9867,11 @@ def redeem_points():
         return {'ok': False, 'error': 'Chưa đăng nhập'}, 401
     if session.get('is_admin'):
         return {'ok': False, 'error': 'Admin không có quyền truy cập chức năng này'}, 403
-    
+
     try:
         data = request.get_json()
         option_id = data.get('option_id')
-        
+
         # Redemption options mapping
         options = {
             'coupon_5k': {'points': 50, 'value': 5000},
@@ -9419,34 +9881,34 @@ def redeem_points():
             'coupon_30k': {'points': 300, 'value': 30000},
             'coupon_50k': {'points': 500, 'value': 50000},
         }
-        
+
         if option_id not in options:
             return {'ok': False, 'error': 'Lựa chọn không hợp lệ'}, 400
-        
+
         user_id = session['user_id']
         user = get_user_by_id(user_id)
-        
+
         if not user:
             return {'ok': False, 'error': 'Không tìm thấy người dùng'}, 404
-        
+
         option = options[option_id]
         required_points = option['points']
         coupon_value = option['value']
-        
+
         # Check if user has enough points
         if user.get('points', 0) < required_points:
             return {'ok': False, 'error': 'Không đủ điểm'}, 400
-        
+
         # Deduct points
-        success = add_points(user_id, -required_points, 'redeem_coupon', 
+        success = add_points(user_id, -required_points, 'redeem_coupon',
                            f'Đổi điểm lấy mã giảm giá {coupon_value}đ')
-        
+
         if not success:
             return {'ok': False, 'error': 'Lỗi khi trừ điểm'}, 500
-        
+
         # Generate coupon code
         coupon_code = f"PTS{random.randint(100000, 999999)}"
-        
+
         # Add coupon to user
         users = load_users()
         for existing_user in users:
@@ -9465,9 +9927,9 @@ def redeem_points():
 
         if not save_users(users):
             return {'ok': False, 'error': 'Lỗi khi cập nhật voucher'}, 500
-        
+
         return {
-            'ok': True, 
+            'ok': True,
             'message': 'Đổi điểm thành công!',
             'coupon_code': coupon_code,
             'remaining_points': user.get('points', 0) - required_points
@@ -9483,7 +9945,7 @@ def daily_checkin():
         return {'ok': False, 'error': 'Chưa đăng nhập'}, 401
     if session.get('is_admin'):
         return {'ok': False, 'error': 'Admin không có quyền truy cập chức năng này'}, 403
-    
+
     try:
         user_id = session['user_id']
         result = process_daily_checkin(user_id)
@@ -9507,7 +9969,7 @@ def daily_checkin():
 def leaderboard():
     """Leaderboard page"""
     leaders = get_leaderboard(50)
-    
+
     user_rank = None
     if 'user_id' in session:
         user_id = session['user_id']
@@ -9515,8 +9977,8 @@ def leaderboard():
             if entry['user_id'] == user_id:
                 user_rank = idx
                 break
-    
-    return render_template('leaderboard.html', 
+
+    return render_template('leaderboard.html',
                          leaderboard=leaders,
                          user_rank=user_rank)
 
@@ -10000,28 +10462,28 @@ def save_post(post):
     # Generate ID if not exists
     if 'id' not in post:
         post['id'] = _generate_next_prefixed_id(load_posts(), 'id', 'POST', 3)
-    
+
     # Add timestamps
     if 'created_at' not in post:
         post['created_at'] = datetime.now().isoformat()
     post['updated_at'] = datetime.now().isoformat()
-    
+
     # Initialize counters
     post.setdefault('likes', 0)
     post.setdefault('comments', 0)
     post.setdefault('shares', 0)
     post.setdefault('saves', 0)
     post.setdefault('topics', extract_post_topics(post.get('content', '')))
-    
+
     _append_jsonl_record(POSTS_FILE, post)
-    
+
     return post
 
 def update_post(post_id, updates):
     """Update post"""
     if not POSTS_FILE.exists():
         return False
-    
+
     posts = _load_jsonl_records(POSTS_FILE)
     updated = False
 
@@ -10030,17 +10492,17 @@ def update_post(post_id, updates):
             post.update(updates)
             post['updated_at'] = datetime.now().isoformat()
             updated = True
-    
+
     if updated:
         _write_jsonl_records(POSTS_FILE, posts)
-    
+
     return updated
 
 def delete_post(post_id):
     """Delete post"""
     if not POSTS_FILE.exists():
         return False
-    
+
     posts = []
     deleted = False
     for post in _load_jsonl_records(POSTS_FILE):
@@ -10048,14 +10510,38 @@ def delete_post(post_id):
             deleted = True
         else:
             posts.append(post)
-    
+
     if deleted:
         for file_path in (POST_COMMENTS_FILE, POST_LIKES_FILE, SAVED_POSTS_FILE, POST_SHARES_FILE):
             _rewrite_jsonl_without_matching(file_path, lambda record: record.get('post_id') == post_id)
 
         _write_jsonl_records(POSTS_FILE, posts)
-    
+
     return deleted
+
+def load_post_reports():
+    """Load community post reports submitted for admin review."""
+    return _load_jsonl_records(POST_REPORTS_FILE)
+
+def save_post_report(report):
+    """Store a new pending post report."""
+    report.setdefault('id', str(uuid4())[:8])
+    report.setdefault('created_at', datetime.now().isoformat())
+    report.setdefault('status', 'pending')
+    _append_jsonl_record(POST_REPORTS_FILE, report)
+    return report
+
+def update_post_report(report_id, updates):
+    """Update the review status of a post report."""
+    reports = load_post_reports()
+    updated = False
+    for report in reports:
+        if report.get('id') == report_id:
+            report.update(updates)
+            updated = True
+    if updated:
+        _write_jsonl_records(POST_REPORTS_FILE, reports)
+    return updated
 
 def load_post_comments(post_id=None):
     """Load comments for a post"""
@@ -10069,18 +10555,18 @@ def save_comment(comment):
     # Generate ID if not exists
     if 'id' not in comment:
         comment['id'] = _generate_next_prefixed_id(load_post_comments(), 'id', 'CMT', 3)
-    
+
     if 'created_at' not in comment:
         comment['created_at'] = datetime.now().isoformat()
-    
+
     _append_jsonl_record(POST_COMMENTS_FILE, comment)
-    
+
     # Update post comment count
     post_id = comment.get('post_id')
     if post_id:
         comments_count = len(load_post_comments(post_id))
         update_post(post_id, {'comments': comments_count})
-    
+
     return comment
 
 def load_post_likes():
@@ -10090,14 +10576,14 @@ def load_post_likes():
 def toggle_post_like(post_id, user_id):
     """Toggle like on a post"""
     likes = load_post_likes()
-    
+
     # Check if already liked
     existing_like = None
     for like in likes:
         if like.get('post_id') == post_id and like.get('user_id') == user_id:
             existing_like = like
             break
-    
+
     if existing_like:
         # Unlike - remove the like
         likes.remove(existing_like)
@@ -10110,14 +10596,14 @@ def toggle_post_like(post_id, user_id):
             'created_at': datetime.now().isoformat()
         })
         liked = True
-    
+
     # Save updated likes
     _write_jsonl_records(POST_LIKES_FILE, likes)
-    
+
     # Update post like count
     likes_count = len([l for l in likes if l.get('post_id') == post_id])
     update_post(post_id, {'likes': likes_count})
-    
+
     return liked, likes_count
 
 def load_user_follows():
@@ -10127,15 +10613,15 @@ def load_user_follows():
 def toggle_follow(follower_id, following_id):
     """Toggle follow relationship"""
     follows = load_user_follows()
-    
+
     # Check if already following
     existing_follow = None
     for follow in follows:
-        if (follow.get('follower_id') == follower_id and 
+        if (follow.get('follower_id') == follower_id and
             follow.get('following_id') == following_id):
             existing_follow = follow
             break
-    
+
     if existing_follow:
         # Unfollow
         follows.remove(existing_follow)
@@ -10148,7 +10634,7 @@ def toggle_follow(follower_id, following_id):
             'created_at': datetime.now().isoformat()
         })
         is_following = True
-    
+
     # Save updated follows
     _write_jsonl_records(USER_FOLLOWS_FILE, follows)
 
@@ -10156,22 +10642,22 @@ def toggle_follow(follower_id, following_id):
         sync_user_follow_cache(follower_id, following_id, is_following)
     except Exception:
         app.logger.exception('Failed to sync user follow cache')
-    
+
     return is_following
 
 def get_user_stats(user_id):
     """Get user statistics for profile"""
     posts = load_posts()
     follows = load_user_follows()
-    
+
     user_posts = [p for p in posts if p.get('user_id') == user_id]
     followers = [f for f in follows if f.get('following_id') == user_id]
     following = [f for f in follows if f.get('follower_id') == user_id]
-    
+
     total_likes = sum(p.get('likes', 0) for p in user_posts)
     total_shares = sum(p.get('shares', 0) for p in user_posts)
     saves_received = sum(p.get('saves', 0) for p in user_posts)
-    
+
     return {
         'posts_count': len(user_posts),
         'followers_count': len(followers),
@@ -10211,7 +10697,7 @@ def community():
         suggested_users = get_suggested_users(current_user_id, limit=5)
 
     social_highlights = get_social_highlights(current_user_id, posts, suggested_users)
-    
+
     return render_template('community.html',
                          posts=feed_posts,
                          trending=trending,
@@ -10225,15 +10711,15 @@ def post_detail(post_id):
     """Single post detail page"""
     posts = load_posts()
     post = next((p for p in posts if p['id'] == post_id), None)
-    
+
     if not post:
         flash('Không tìm thấy bài viết', 'error')
         return redirect(url_for('community'))
-    
+
     # Get comments
     comments = load_post_comments(post_id)
     comments.sort(key=lambda x: x.get('created_at', ''))
-    
+
     # Get liked status
     current_user_id = session.get('user_id')
     likes = load_post_likes()
@@ -10256,7 +10742,7 @@ def post_detail(post_id):
         reverse=True
     )[:3]
     annotate_posts_for_user(related_posts, current_user_id, likes=likes, saved_post_ids=saved_post_ids)
-    
+
     return render_template('post_detail.html',
                          post=post,
                          comments=comments,
@@ -10270,47 +10756,47 @@ def api_create_post():
     try:
         if session.get('is_admin'):
             return {'ok': False, 'error': 'Admin không thể đăng bài'}, 403
-        
+
         user_id = session.get('user_id')
         user = get_user_by_id(user_id)
-        
+
         if not user:
             return {'ok': False, 'error': 'Không tìm thấy người dùng'}, 404
-        
+
         data = request.get_json()
         content = data.get('content', '').strip()
-        
+
         if not content:
             return {'ok': False, 'error': 'Nội dung không được để trống'}, 400
-        
+
         if len(content) > 1000:
             return {'ok': False, 'error': 'Nội dung quá dài (tối đa 1000 ký tự)'}, 400
-        
+
         post = {
             'user_id': user_id,
             'user_name': user.get('full_name', 'Anonymous'),
             'content': content,
             'image': data.get('image')  # URL or base64 if needed
         }
-        
+
         saved_post = save_post(post)
-        
+
         # Award points for creating post
         try:
             add_points(user_id, 5, 'create_post', 'Đăng bài viết cộng đồng')
-            
+
             # Update quest progress
             update_quest_progress(user_id, 'post', increment=1)
-            
+
             # Check achievements
             check_and_award_achievements(user_id, 'post', {'post_id': saved_post['id']})
-            
+
             user = get_user_by_id(user_id)
             if user:
                 session['user_points'] = user.get('points', 0)
         except Exception as e:
             app.logger.error(f'Failed to award post points: {e}')
-        
+
         return {'ok': True, 'post': saved_post}
     except Exception as e:
         app.logger.error(f'Error creating post: {e}')
@@ -10323,38 +10809,38 @@ def api_add_comment(post_id):
     try:
         if session.get('is_admin'):
             return {'ok': False, 'error': 'Admin không thể bình luận'}, 403
-        
+
         user_id = session.get('user_id')
         user = get_user_by_id(user_id)
-        
+
         if not user:
             return {'ok': False, 'error': 'Không tìm thấy người dùng'}, 404
-        
+
         data = request.get_json()
         content = data.get('content', '').strip()
-        
+
         if not content:
             return {'ok': False, 'error': 'Bình luận không được để trống'}, 400
-        
+
         if len(content) > 500:
             return {'ok': False, 'error': 'Bình luận quá dài (tối đa 500 ký tự)'}, 400
-        
+
         comment = {
             'post_id': post_id,
             'user_id': user_id,
             'user_name': user.get('full_name', 'Anonymous'),
             'content': content
         }
-        
+
         saved_comment = save_comment(comment)
-        
+
         # Update quest progress and check achievements
         try:
             update_quest_progress(user_id, 'comment', increment=1)
             check_and_award_achievements(user_id, 'comment', {'post_id': post_id})
         except Exception as e:
             app.logger.error(f'Failed to update quest for comment: {e}')
-        
+
         return {'ok': True, 'comment': saved_comment}
     except Exception as e:
         app.logger.error(f'Error adding comment: {e}')
@@ -10367,17 +10853,17 @@ def api_toggle_like(post_id):
     try:
         if session.get('is_admin'):
             return {'ok': False, 'error': 'Admin không thể like'}, 403
-        
+
         user_id = session.get('user_id')
         liked, likes_count = toggle_post_like(post_id, user_id)
-        
+
         # Update quest if liked (not unliked)
         if liked:
             try:
                 update_quest_progress(user_id, 'like', increment=1)
             except Exception as e:
                 app.logger.error(f'Failed to update quest for like: {e}')
-        
+
         return {
             'ok': True,
             'liked': liked,
@@ -10428,6 +10914,52 @@ def api_share_post(post_id):
         app.logger.error(f'Error sharing post: {e}')
         return {'ok': False, 'error': 'Lỗi khi chia sẻ bài viết'}, 500
 
+@app.route('/api/community/post/<post_id>/report', methods=['POST'])
+@login_required
+def api_report_post(post_id):
+    """Submit a post report for manual admin review."""
+    try:
+        if session.get('is_admin'):
+            return {'ok': False, 'error': 'Admin không thể báo cáo bài viết'}, 403
+
+        post = next((item for item in load_posts() if item.get('id') == post_id), None)
+        if not post:
+            return {'ok': False, 'error': 'Không tìm thấy bài viết'}, 404
+
+        data = request.get_json(silent=True) or {}
+        reason = str(data.get('reason', '')).strip()
+        details = str(data.get('details', '')).strip()
+        if not reason:
+            return {'ok': False, 'error': 'Vui lòng chọn lý do báo cáo'}, 400
+
+        reporter_id = session.get('user_id')
+        existing = next((report for report in load_post_reports()
+                         if report.get('post_id') == post_id
+                         and report.get('reporter_id') == reporter_id
+                         and report.get('status') == 'pending'), None)
+        if existing:
+            return {'ok': False, 'error': 'Bạn đã báo cáo bài viết này và đang chờ xem xét'}, 409
+
+        saved_report = save_post_report({
+            'post_id': post_id,
+            'post_author_id': post.get('user_id'),
+            'reporter_id': reporter_id,
+            'reason': reason[:120],
+            'details': details[:1000]
+        })
+        if saved_report:
+            create_notification(
+                user_id='admin',
+                title='⚑ Có báo cáo bài viết mới',
+                message=f"Bài viết của {post.get('user_name', 'một khách hàng')} vừa được báo cáo: {reason[:120]}",
+                notification_type='warning',
+                link=url_for('admin_reports')
+            )
+        return {'ok': True, 'message': 'Đã gửi báo cáo để quản trị viên xem xét'}
+    except Exception as e:
+        app.logger.error(f'Error reporting post: {e}')
+        return {'ok': False, 'error': 'Lỗi khi gửi báo cáo'}, 500
+
 @app.route('/api/community/post/<post_id>/delete', methods=['POST'])
 @login_required
 def api_delete_post(post_id):
@@ -10435,20 +10967,20 @@ def api_delete_post(post_id):
     try:
         user_id = session.get('user_id')
         is_admin = session.get('is_admin', False)
-        
+
         # Get post
         posts = load_posts()
         post = next((p for p in posts if p['id'] == post_id), None)
-        
+
         if not post:
             return {'ok': False, 'error': 'Không tìm thấy bài viết'}, 404
-        
+
         # Check permission
         if post['user_id'] != user_id and not is_admin:
             return {'ok': False, 'error': 'Bạn không có quyền xóa bài viết này'}, 403
-        
+
         success = delete_post(post_id)
-        
+
         if success:
             return {'ok': True, 'message': 'Đã xóa bài viết'}
         else:
@@ -10461,30 +10993,30 @@ def api_delete_post(post_id):
 def user_profile_public(user_id):
     """Public user profile"""
     user = get_user_by_id(user_id)
-    
+
     if not user:
         flash('Không tìm thấy người dùng', 'error')
         return redirect(url_for('community'))
-    
+
     # Get user stats
     stats = get_user_stats(user_id)
-    
+
     # Get user posts
     posts = load_posts()
     user_posts = [p for p in posts if p.get('user_id') == user_id]
     user_posts.sort(key=lambda x: x.get('created_at', ''), reverse=True)
-    
+
     # Check if current user is following
     is_following = False
     current_user_id = session.get('user_id')
     if current_user_id and current_user_id != user_id:
         follows = load_user_follows()
         is_following = any(
-            f.get('follower_id') == current_user_id and 
-            f.get('following_id') == user_id 
+            f.get('follower_id') == current_user_id and
+            f.get('following_id') == user_id
             for f in follows
         )
-    
+
     return render_template('user_profile_public.html',
                          user=user,
                          stats=stats,
@@ -10499,15 +11031,15 @@ def api_toggle_follow(user_id):
     try:
         if session.get('is_admin'):
             return {'ok': False, 'error': 'Admin không thể follow'}, 403
-        
+
         current_user_id = session.get('user_id')
-        
+
         if current_user_id == user_id:
             return {'ok': False, 'error': 'Không thể follow chính mình'}, 400
-        
+
         is_following = toggle_follow(current_user_id, user_id)
         target_stats = get_user_stats(user_id)
-        
+
         return {
             'ok': True,
             'is_following': is_following,
@@ -10536,7 +11068,7 @@ def api_get_outbreaks():
     try:
         outbreaks_file = BASE_DIR / 'data' / 'disease_outbreaks.jsonl'
         outbreaks = []
-        
+
         if outbreaks_file.exists():
             with open(outbreaks_file, 'r', encoding='utf-8') as f:
                 for line in f:
@@ -10546,23 +11078,23 @@ def api_get_outbreaks():
                             outbreaks.append(outbreak)
                         except json.JSONDecodeError:
                             continue
-        
+
         # Filter by status if provided
         status = request.args.get('status')
         if status:
             outbreaks = [o for o in outbreaks if o.get('status') == status]
-        
+
         # Filter by severity if provided
         severity = request.args.get('severity')
         if severity:
             outbreaks = [o for o in outbreaks if o.get('severity') == severity]
-        
+
         return jsonify({
             'ok': True,
             'outbreaks': outbreaks,
             'total': len(outbreaks)
         })
-    
+
     except Exception as e:
         app.logger.error(f'Error getting outbreaks: {e}')
         return jsonify({'ok': False, 'error': str(e)}), 500
@@ -10573,18 +11105,18 @@ def api_report_outbreak():
     """Report a new disease outbreak"""
     try:
         data = request.get_json()
-        
+
         # Validate required fields
         required_fields = ['disease_name', 'location', 'lat', 'lng', 'severity', 'description']
         for field in required_fields:
             if not data.get(field):
                 return jsonify({'ok': False, 'error': f'Thiếu thông tin: {field}'}), 400
-        
+
         # Get user info
         user_email = session.get('user_email')
         user = get_user_by_email(user_email)
         reporter_name = user.get('full_name', user_email) if user else user_email
-        
+
         # Create outbreak record
         outbreak_id = f"out{random.randint(1000, 9999)}"
         outbreak = {
@@ -10602,20 +11134,20 @@ def api_report_outbreak():
             'status': 'active',  # active, monitoring, resolved
             'contact': data.get('contact', '')
         }
-        
+
         # Save to file
         outbreaks_file = BASE_DIR / 'data' / 'disease_outbreaks.jsonl'
         with open(outbreaks_file, 'a', encoding='utf-8') as f:
             f.write(json.dumps(outbreak, ensure_ascii=False) + '\n')
-        
+
         app.logger.info(f'New outbreak reported: {outbreak_id} by {reporter_name}')
-        
+
         return jsonify({
             'ok': True,
             'outbreak': outbreak,
             'message': 'Đã báo cáo dịch bệnh thành công'
         })
-    
+
     except Exception as e:
         app.logger.error(f'Error reporting outbreak: {e}')
         return jsonify({'ok': False, 'error': 'Không thể báo cáo dịch bệnh'}), 500
@@ -10627,17 +11159,17 @@ def api_update_outbreak_status(outbreak_id):
     try:
         if not session.get('is_admin'):
             return jsonify({'ok': False, 'error': 'Chỉ admin mới có quyền cập nhật'}), 403
-        
+
         data = request.get_json()
         new_status = data.get('status')
-        
+
         if new_status not in ['active', 'monitoring', 'resolved']:
             return jsonify({'ok': False, 'error': 'Trạng thái không hợp lệ'}), 400
-        
+
         outbreaks_file = BASE_DIR / 'data' / 'disease_outbreaks.jsonl'
         updated_outbreaks = []
         found = False
-        
+
         if outbreaks_file.exists():
             with open(outbreaks_file, 'r', encoding='utf-8') as f:
                 for line in f:
@@ -10651,20 +11183,20 @@ def api_update_outbreak_status(outbreak_id):
                             updated_outbreaks.append(outbreak)
                         except json.JSONDecodeError:
                             continue
-        
+
         if not found:
             return jsonify({'ok': False, 'error': 'Không tìm thấy dịch bệnh'}), 404
-        
+
         # Write back
         with open(outbreaks_file, 'w', encoding='utf-8') as f:
             for outbreak in updated_outbreaks:
                 f.write(json.dumps(outbreak, ensure_ascii=False) + '\n')
-        
+
         return jsonify({
             'ok': True,
             'message': 'Đã cập nhật trạng thái'
         })
-    
+
     except Exception as e:
         app.logger.error(f'Error updating outbreak: {e}')
         return jsonify({'ok': False, 'error': 'Không thể cập nhật'}), 500
@@ -10679,9 +11211,9 @@ def crop_management():
     if session.get('is_admin'):
         flash('Admin không có quyền truy cập chức năng này', 'error')
         return redirect(url_for('index'))
-    
+
     return render_template('crop_management.html')
-    
+
 @app.route('/crop-yield-prediction')
 @login_required
 def crop_yield_prediction():
@@ -10696,7 +11228,7 @@ def api_get_crops():
         user_id = session.get('user_id')
         crops_file = BASE_DIR / 'data' / 'crops.jsonl'
         crops = []
-        
+
         if crops_file.exists():
             with open(crops_file, 'r', encoding='utf-8') as f:
                 for line in f:
@@ -10707,21 +11239,21 @@ def api_get_crops():
                                 crops.append(crop)
                         except json.JSONDecodeError:
                             continue
-        
+
         # Sort by planting_date descending
         crops.sort(key=lambda x: x.get('planting_date', ''), reverse=True)
-        
+
         # Filter by status if provided
         status = request.args.get('status')
         if status:
             crops = [c for c in crops if c.get('status') == status]
-        
+
         return jsonify({
             'ok': True,
             'crops': crops,
             'total': len(crops)
         })
-    
+
     except Exception as e:
         app.logger.error(f'Error getting crops: {e}')
         return jsonify({'ok': False, 'error': str(e)}), 500
@@ -10733,13 +11265,13 @@ def api_add_crop():
     try:
         user_id = session.get('user_id')
         data = request.get_json()
-        
+
         # Validate required fields
         required_fields = ['crop_name', 'variety', 'area', 'planting_date', 'expected_harvest']
         for field in required_fields:
             if not data.get(field):
                 return jsonify({'ok': False, 'error': f'Thiếu thông tin: {field}'}), 400
-        
+
         # Create crop record
         crop_id = f"crop{random.randint(1000, 9999)}"
         crop = {
@@ -10764,7 +11296,7 @@ def api_add_crop():
             'activities': [],
             'created_at': datetime.utcnow().isoformat()
         }
-        
+
         # Add initial activity
         if data.get('planting_date'):
             crop['activities'].append({
@@ -10772,20 +11304,20 @@ def api_add_crop():
                 'activity': 'Bắt đầu mùa vụ',
                 'note': f"Khởi tạo mùa vụ {data['crop_name']}"
             })
-        
+
         # Save to file
         crops_file = BASE_DIR / 'data' / 'crops.jsonl'
         with open(crops_file, 'a', encoding='utf-8') as f:
             f.write(json.dumps(crop, ensure_ascii=False) + '\n')
-        
+
         app.logger.info(f'New crop added: {crop_id} by user {user_id}')
-        
+
         return jsonify({
             'ok': True,
             'crop': crop,
             'message': 'Đã thêm mùa vụ mới'
         })
-    
+
     except Exception as e:
         app.logger.error(f'Error adding crop: {e}')
         return jsonify({'ok': False, 'error': 'Không thể thêm mùa vụ'}), 500
@@ -10797,7 +11329,7 @@ def api_get_crop_detail(crop_id):
     try:
         user_id = session.get('user_id')
         crops_file = BASE_DIR / 'data' / 'crops.jsonl'
-        
+
         if crops_file.exists():
             with open(crops_file, 'r', encoding='utf-8') as f:
                 for line in f:
@@ -10808,9 +11340,9 @@ def api_get_crop_detail(crop_id):
                                 return jsonify({'ok': True, 'crop': crop})
                         except json.JSONDecodeError:
                             continue
-        
+
         return jsonify({'ok': False, 'error': 'Không tìm thấy mùa vụ'}), 404
-    
+
     except Exception as e:
         app.logger.error(f'Error getting crop detail: {e}')
         return jsonify({'ok': False, 'error': str(e)}), 500
@@ -10822,11 +11354,11 @@ def api_update_crop(crop_id):
     try:
         user_id = session.get('user_id')
         data = request.get_json()
-        
+
         crops_file = BASE_DIR / 'data' / 'crops.jsonl'
         updated_crops = []
         found = False
-        
+
         if crops_file.exists():
             with open(crops_file, 'r', encoding='utf-8') as f:
                 for line in f:
@@ -10835,8 +11367,8 @@ def api_update_crop(crop_id):
                             crop = json.loads(line)
                             if crop['id'] == crop_id and crop['user_id'] == user_id:
                                 # Update fields
-                                for key in ['crop_name', 'variety', 'area', 'location', 'notes', 
-                                           'status', 'stage', 'health_status', 'yield_target', 
+                                for key in ['crop_name', 'variety', 'area', 'location', 'notes',
+                                           'status', 'stage', 'health_status', 'yield_target',
                                            'yield_actual', 'actual_harvest', 'expected_harvest',
                                            'estimated_price_per_kg', 'sale_price_per_kg']:
                                     if key in data:
@@ -10846,20 +11378,20 @@ def api_update_crop(crop_id):
                             updated_crops.append(crop)
                         except json.JSONDecodeError:
                             continue
-        
+
         if not found:
             return jsonify({'ok': False, 'error': 'Không tìm thấy mùa vụ'}), 404
-        
+
         # Write back
         with open(crops_file, 'w', encoding='utf-8') as f:
             for crop in updated_crops:
                 f.write(json.dumps(crop, ensure_ascii=False) + '\n')
-        
+
         return jsonify({
             'ok': True,
             'message': 'Đã cập nhật thông tin mùa vụ'
         })
-    
+
     except Exception as e:
         app.logger.error(f'Error updating crop: {e}')
         return jsonify({'ok': False, 'error': 'Không thể cập nhật'}), 500
@@ -10871,20 +11403,20 @@ def api_add_crop_activity(crop_id):
     try:
         user_id = session.get('user_id')
         data = request.get_json()
-        
+
         if not data.get('activity'):
             return jsonify({'ok': False, 'error': 'Thiếu thông tin hoạt động'}), 400
-        
+
         new_activity = {
             'date': data.get('date', datetime.utcnow().strftime('%Y-%m-%d')),
             'activity': data['activity'],
             'note': data.get('note', '')
         }
-        
+
         crops_file = BASE_DIR / 'data' / 'crops.jsonl'
         updated_crops = []
         found = False
-        
+
         if crops_file.exists():
             with open(crops_file, 'r', encoding='utf-8') as f:
                 for line in f:
@@ -10898,21 +11430,21 @@ def api_add_crop_activity(crop_id):
                             updated_crops.append(crop)
                         except json.JSONDecodeError:
                             continue
-        
+
         if not found:
             return jsonify({'ok': False, 'error': 'Không tìm thấy mùa vụ'}), 404
-        
+
         # Write back
         with open(crops_file, 'w', encoding='utf-8') as f:
             for crop in updated_crops:
                 f.write(json.dumps(crop, ensure_ascii=False) + '\n')
-        
+
         return jsonify({
             'ok': True,
             'activity': new_activity,
             'message': 'Đã thêm hoạt động'
         })
-    
+
     except Exception as e:
         app.logger.error(f'Error adding activity: {e}')
         return jsonify({'ok': False, 'error': 'Không thể thêm hoạt động'}), 500
@@ -10924,21 +11456,30 @@ def api_add_crop_expense(crop_id):
     try:
         user_id = session.get('user_id')
         data = request.get_json()
-        
+
+        if data.get('product_id'):
+            product = get_product_by_id(data.get('product_id'))
+            if not product:
+                return jsonify({'ok': False, 'error': 'Sản phẩm không tồn tại'}), 404
+            quantity = max(1, int(data.get('quantity', 1)))
+            data['type'] = data.get('type') or 'Mua sản phẩm'
+            data['amount'] = float(data.get('amount') or product.get('price', 0)) * quantity
+            data['note'] = data.get('note') or f"{product.get('name')} x{quantity}"
+
         if not data.get('type') or not data.get('amount'):
             return jsonify({'ok': False, 'error': 'Thiếu thông tin chi phí'}), 400
-        
+
         new_expense = {
             'date': data.get('date', datetime.utcnow().strftime('%Y-%m-%d')),
             'type': data['type'],
             'amount': float(data['amount']),
             'note': data.get('note', '')
         }
-        
+
         crops_file = BASE_DIR / 'data' / 'crops.jsonl'
         updated_crops = []
         found = False
-        
+
         if crops_file.exists():
             with open(crops_file, 'r', encoding='utf-8') as f:
                 for line in f:
@@ -10952,21 +11493,21 @@ def api_add_crop_expense(crop_id):
                             updated_crops.append(crop)
                         except json.JSONDecodeError:
                             continue
-        
+
         if not found:
             return jsonify({'ok': False, 'error': 'Không tìm thấy mùa vụ'}), 404
-        
+
         # Write back
         with open(crops_file, 'w', encoding='utf-8') as f:
             for crop in updated_crops:
                 f.write(json.dumps(crop, ensure_ascii=False) + '\n')
-        
+
         return jsonify({
             'ok': True,
             'expense': new_expense,
             'message': 'Đã thêm chi phí'
         })
-    
+
     except Exception as e:
         app.logger.error(f'Error adding expense: {e}')
         return jsonify({'ok': False, 'error': 'Không thể thêm chi phí'}), 500
@@ -10980,7 +11521,7 @@ def api_delete_crop(crop_id):
         crops_file = BASE_DIR / 'data' / 'crops.jsonl'
         remaining_crops = []
         found = False
-        
+
         if crops_file.exists():
             with open(crops_file, 'r', encoding='utf-8') as f:
                 for line in f:
@@ -10993,20 +11534,20 @@ def api_delete_crop(crop_id):
                             remaining_crops.append(crop)
                         except json.JSONDecodeError:
                             continue
-        
+
         if not found:
             return jsonify({'ok': False, 'error': 'Không tìm thấy mùa vụ'}), 404
-        
+
         # Write back
         with open(crops_file, 'w', encoding='utf-8') as f:
             for crop in remaining_crops:
                 f.write(json.dumps(crop, ensure_ascii=False) + '\n')
-        
+
         return jsonify({
             'ok': True,
             'message': 'Đã xóa mùa vụ'
         })
-    
+
     except Exception as e:
         app.logger.error(f'Error deleting crop: {e}')
         return jsonify({'ok': False, 'error': 'Không thể xóa'}), 500
@@ -11344,11 +11885,11 @@ def clear_history():
     """Xóa lịch sử dự đoán"""
     try:
         history_file = PREDICTION_HISTORY_FILE
-        
+
         if not history_file.exists():
             flash('Đã xóa toàn bộ lịch sử dự đoán', 'success')
             return redirect(url_for('history'))
-        
+
         # Nếu là admin, xóa toàn bộ
         if session.get('is_admin'):
             history_file.unlink()
@@ -11369,10 +11910,10 @@ def clear_history():
             ]
 
             _write_jsonl_records(history_file, remaining_entries)
-            
+
             app.logger.info(f'User {current_user_email} cleared their history')
             flash('Đã xóa lịch sử của bạn', 'success')
-        
+
         return redirect(url_for('history'))
     except Exception as e:
         app.logger.exception('Error clearing history')
@@ -11384,11 +11925,11 @@ def view_prediction(prediction_id):
     """Xem chi tiết một dự đoán cụ thể"""
     try:
         history_file = PREDICTION_HISTORY_FILE
-        
+
         if not history_file.exists():
             flash('Không tìm thấy lịch sử dự đoán')
             return redirect(url_for('history'))
-        
+
         current_user_id = session.get('user_id')
         current_user_email = session.get('user_email')
         is_admin = session.get('is_admin')
@@ -11420,7 +11961,7 @@ def view_prediction(prediction_id):
         return render_template('prediction_detail.html',
                              prediction=entry,
                              disease_info=disease_info)
-        
+
     except Exception as e:
         app.logger.exception('Error viewing prediction')
         flash('Không thể xem chi tiết dự đoán')
@@ -11430,7 +11971,7 @@ def view_prediction(prediction_id):
 def export_prediction(prediction_id):
     """Export prediction report as PDF"""
     app.logger.info(f"PDF export requested for prediction: {prediction_id}")
-    
+
     try:
         from reportlab.lib.pagesizes import A4
         from reportlab.lib import colors
@@ -11440,15 +11981,15 @@ def export_prediction(prediction_id):
         from reportlab.pdfbase import pdfmetrics
         from reportlab.pdfbase.ttfonts import TTFont
         from reportlab.lib.enums import TA_CENTER, TA_LEFT
-        
+
         app.logger.info("ReportLab libraries imported successfully")
-        
+
         # Find prediction
         history_file = PREDICTION_HISTORY_FILE
         if not history_file.exists():
             flash('Không tìm thấy lịch sử dự đoán', 'error')
             return redirect(url_for('history'))
-        
+
         current_user_id = session.get('user_id')
         current_user_email = session.get('user_email')
         is_admin = session.get('is_admin')
@@ -11457,14 +11998,14 @@ def export_prediction(prediction_id):
         if prediction and not _can_access_prediction_entry(prediction, current_user_id, current_user_email, is_admin):
             flash('Bạn không có quyền xuất dự đoán này', 'error')
             return redirect(url_for('history'))
-        
+
         if not prediction:
             app.logger.warning(f"Prediction not found: {prediction_id}")
             flash('Không tìm thấy dự đoán này', 'error')
             return redirect(url_for('history'))
-        
+
         app.logger.info(f"Found prediction: {prediction_id}, label: {prediction.get('predicted_label')}")
-        
+
         # Get disease info
         label = prediction.get('predicted_label', '')
         disease_info = DISEASE_INFO.get(label, {
@@ -11472,7 +12013,7 @@ def export_prediction(prediction_id):
             'definition': 'Không có thông tin',
             'prevention': []
         })
-        
+
         # Register Vietnamese font - try multiple common fonts
         font_registered = False
         font_dirs = [
@@ -11480,9 +12021,9 @@ def export_prediction(prediction_id):
             '/usr/share/fonts/truetype/dejavu',  # Linux
             '/System/Library/Fonts',  # macOS
         ]
-        
+
         font_names = ['Arial.ttf', 'DejaVuSans.ttf', 'arial.ttf', 'arialuni.ttf']
-        
+
         for font_dir in font_dirs:
             if not Path(font_dir).exists():
                 continue
@@ -11499,20 +12040,20 @@ def export_prediction(prediction_id):
                         continue
             if font_registered:
                 break
-        
+
         # Use registered font or fallback to default
         base_font = 'Vietnamese' if font_registered else 'Helvetica'
         base_font_bold = 'Vietnamese' if font_registered else 'Helvetica-Bold'
-        
+
         # Create PDF
         buffer = io.BytesIO()
         doc = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=20*mm, leftMargin=20*mm,
                                topMargin=20*mm, bottomMargin=20*mm)
-        
+
         # Container for PDF elements
         elements = []
         styles = getSampleStyleSheet()
-        
+
         # Title
         title_style = ParagraphStyle(
             'CustomTitle',
@@ -11525,14 +12066,14 @@ def export_prediction(prediction_id):
         )
         elements.append(Paragraph('BÁO CÁO DỰ ĐOÁN BỆNH CÀ CHUA', title_style))
         elements.append(Spacer(1, 10*mm))
-        
+
         # Prediction info table
         try:
             ts = datetime.fromisoformat(prediction.get('timestamp', ''))
             formatted_time = ts.strftime('%d/%m/%Y %H:%M:%S')
         except:
             formatted_time = prediction.get('timestamp', 'N/A')
-        
+
         info_data = [
             ['Mã dự đoán:', prediction.get('id', 'N/A')],
             ['Thời gian:', formatted_time],
@@ -11541,7 +12082,7 @@ def export_prediction(prediction_id):
             ['Bệnh phát hiện:', disease_info['name']],
             ['Độ tin cậy:', f"{prediction.get('probability', 0) * 100:.1f}%"],
         ]
-        
+
         info_table = Table(info_data, colWidths=[50*mm, 100*mm])
         info_table.setStyle(TableStyle([
             ('BACKGROUND', (0, 0), (0, -1), colors.HexColor('#f0f0f0')),
@@ -11556,7 +12097,7 @@ def export_prediction(prediction_id):
         ]))
         elements.append(info_table)
         elements.append(Spacer(1, 10*mm))
-        
+
         # Disease definition
         heading_style = ParagraphStyle(
             'CustomHeading',
@@ -11572,12 +12113,12 @@ def export_prediction(prediction_id):
             fontSize=11,
             alignment=TA_LEFT
         )
-        
+
         elements.append(Paragraph('THÔNG TIN BỆNH:', heading_style))
         elements.append(Spacer(1, 3*mm))
         elements.append(Paragraph(disease_info['definition'], body_style))
         elements.append(Spacer(1, 5*mm))
-        
+
         # Prevention measures
         if disease_info.get('prevention'):
             elements.append(Paragraph('BIỆN PHÁP PHÒNG NGỪA:', heading_style))
@@ -11585,14 +12126,14 @@ def export_prediction(prediction_id):
             for i, measure in enumerate(disease_info['prevention'], 1):
                 elements.append(Paragraph(f"{i}. {measure}", body_style))
                 elements.append(Spacer(1, 2*mm))
-        
+
         # Add image if available
         image_path_str = prediction.get('image_path', '')
         if image_path_str:
             # Remove /static/ prefix if present
             if image_path_str.startswith('/static/'):
                 image_path_str = image_path_str[8:]
-            
+
             img_file = BASE_DIR / 'static' / image_path_str
             if img_file.exists():
                 elements.append(Spacer(1, 5*mm))
@@ -11604,7 +12145,7 @@ def export_prediction(prediction_id):
                 except Exception as e:
                     app.logger.warning(f"Could not add image to PDF: {e}")
                     elements.append(Paragraph(f"Không thể thêm ảnh: {str(e)}", body_style))
-        
+
         # Footer
         elements.append(Spacer(1, 10*mm))
         footer_style = ParagraphStyle(
@@ -11617,17 +12158,17 @@ def export_prediction(prediction_id):
         )
         elements.append(Paragraph('Báo cáo được tạo tự động bởi Tomato AI System', footer_style))
         elements.append(Paragraph(f'Ngày xuất: {datetime.now().strftime("%d/%m/%Y %H:%M:%S")}', footer_style))
-        
+
         # Build PDF
         app.logger.info(f"Building PDF with {len(elements)} elements...")
         doc.build(elements)
         buffer.seek(0)
-        
+
         filename = f"tomato_report_{prediction_id}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.pdf"
-        
+
         app.logger.info(f"PDF built successfully. Size: {buffer.getbuffer().nbytes} bytes. Sending file: {filename}")
         return send_file(buffer, as_attachment=True, download_name=filename, mimetype='application/pdf')
-        
+
     except ImportError as e:
         app.logger.error(f'Required library not installed: {e}')
         flash('Chức năng xuất PDF chưa được cài đặt. Vui lòng cài reportlab: pip install reportlab', 'error')
@@ -11667,10 +12208,10 @@ def feedback():
         target_name = f'{ts}_{action}.png'
         target_path = target_dir / target_name
         shutil.copy2(str(uploaded), str(target_path))
-        
+
         # Note: Admin will manually review and add to samples via admin panel
         # No automatic rebuild here - admin controls when to update samples
-        
+
         return {"ok": True, "message": f"Đã lưu feedback. Quản trị viên sẽ xem xét."}
     except Exception as e:
         app.logger.exception('Lỗi khi lưu feedback')
@@ -11698,19 +12239,149 @@ def admin_feedback():
                     groups[child.name] = items
     return render_template('admin_feedback.html', images=groups)
 
+@app.route('/admin/users', methods=['GET'])
+@requires_admin_auth
+def admin_users():
+    """Show customer accounts with read-only details and account status."""
+    users = []
+    for user in load_users():
+        users.append({
+            'id': user.get('id', ''),
+            'email': user.get('email', ''),
+            'full_name': user.get('full_name', ''),
+            'created_at': user.get('created_at', ''),
+            'is_active': user.get('is_active', True),
+            'deactivation_reason': user.get('deactivation_reason', ''),
+            'membership_tier': user.get('membership_tier', 'bronze'),
+            'total_orders': user.get('total_orders', 0),
+            'points': user.get('points', 0)
+        })
+    users.sort(key=lambda user: user['created_at'], reverse=True)
+    return render_template('admin_users.html', users=users)
+
+@app.route('/admin/users/<user_id>/toggle-status', methods=['POST'])
+@requires_admin_auth
+def admin_toggle_user_status(user_id):
+    """Enable or disable a customer account with an admin-provided reason."""
+    users = load_users()
+    for user in users:
+        if user.get('id') == user_id:
+            currently_active = user.get('is_active', True)
+            if currently_active:
+                reason = request.form.get('reason', '').strip()
+                if not reason:
+                    flash('Vui lòng nhập lý do vô hiệu hóa tài khoản', 'error')
+                    return redirect(url_for('admin_users'))
+                user['is_active'] = False
+                user['deactivation_reason'] = reason[:500]
+            else:
+                user['is_active'] = True
+                user.pop('deactivation_reason', None)
+            if save_users(users):
+                status = 'kích hoạt' if user['is_active'] else 'vô hiệu hóa'
+                flash(f'Đã {status} tài khoản {user.get("email", "")}', 'success')
+            else:
+                flash('Không thể cập nhật trạng thái tài khoản', 'error')
+            return redirect(url_for('admin_users'))
+
+    flash('Không tìm thấy tài khoản khách hàng', 'error')
+    return redirect(url_for('admin_users'))
+
+@app.route('/admin/reports', methods=['GET'])
+@requires_admin_auth
+def admin_reports():
+    """Show community post reports for manual review."""
+    users = {user.get('id'): user for user in load_users()}
+    posts = {post.get('id'): post for post in load_posts()}
+    reports = []
+    for report in load_post_reports():
+        post = posts.get(report.get('post_id'), {})
+        author = users.get(report.get('post_author_id'), {})
+        reporter = users.get(report.get('reporter_id'), {})
+        reports.append({
+            **report,
+            'post_content': post.get('content', '[Bài viết đã bị xóa]'),
+            'author_name': author.get('full_name', 'Không xác định'),
+            'author_email': author.get('email', ''),
+            'reporter_name': reporter.get('full_name', 'Không xác định'),
+            'post_exists': bool(post)
+        })
+    reports.sort(key=lambda report: report.get('created_at', ''), reverse=True)
+    return render_template('admin_reports.html', reports=reports)
+
+@app.route('/admin/reports/<report_id>/action', methods=['POST'])
+@requires_admin_auth
+def admin_report_action(report_id):
+    """Apply an explicit admin decision to a post report."""
+    action = request.form.get('action', '').strip()
+    report = next((item for item in load_post_reports() if item.get('id') == report_id), None)
+    if not report:
+        flash('Không tìm thấy báo cáo', 'error')
+        return redirect(url_for('admin_reports'))
+
+    if action == 'delete_post':
+        if not delete_post(report.get('post_id')):
+            flash('Bài viết không tồn tại hoặc đã được xóa', 'warning')
+        else:
+            flash('Đã xóa bài viết theo báo cáo', 'success')
+    elif action == 'disable_author':
+        users = load_users()
+        author = next((user for user in users if user.get('id') == report.get('post_author_id')), None)
+        if not author:
+            flash('Không tìm thấy tài khoản tác giả', 'error')
+            return redirect(url_for('admin_reports'))
+        reason = f"Vi phạm nội dung cộng đồng: {report.get('reason', 'bị báo cáo')}"
+        if report.get('details'):
+            reason += f" - {report['details']}"
+        author['is_active'] = False
+        author['deactivation_reason'] = reason[:500]
+        save_users(users)
+        flash('Đã vô hiệu hóa tài khoản tác giả', 'success')
+    elif action == 'dismiss':
+        flash('Đã bỏ qua báo cáo', 'success')
+    else:
+        flash('Thao tác báo cáo không hợp lệ', 'error')
+        return redirect(url_for('admin_reports'))
+
+    update_post_report(report_id, {
+        'status': 'resolved',
+        'reviewed_at': datetime.now().isoformat(),
+        'reviewed_action': action,
+        'reviewed_by': session.get('user_id', 'admin')
+    })
+    return redirect(url_for('admin_reports'))
+
 @app.route('/admin/stats', methods=['GET'])
 @requires_admin_auth
 def admin_stats():
     """Statistics dashboard for admin"""
     try:
         history = _read_history_file()
-        
+        orders = load_orders()
+        products = load_products()
+        valid_orders = [o for o in orders if o.get('status') not in ('cancelled', 'failed')]
+        sold_by_product = Counter()
+        for order in valid_orders:
+            for item in order.get('items', []):
+                sold_by_product[item.get('id')] += int(item.get('quantity', 0) or 0)
+        shop_stats = {
+            'order_count': len(valid_orders),
+            'revenue': sum(float(o.get('total', 0) or 0) for o in valid_orders),
+            'returned_count': len(load_return_requests()),
+            'low_stock_count': sum(1 for p in products if int(p.get('stock', 0) or 0) < LOW_STOCK_THRESHOLD),
+            'top_products': sorted(
+                [{'name': p.get('name', 'Sản phẩm'), 'quantity': sold_by_product.get(p.get('id'), 0)} for p in products],
+                key=lambda item: item['quantity'],
+                reverse=True
+            )[:5]
+        }
+
         if not history:
-            return render_template('admin_stats.html', stats=None)
-        
+            return render_template('admin_stats.html', stats=None, shop_stats=shop_stats)
+
         # Basic stats
         total_predictions = len(history)
-        
+
         # Disease distribution
         disease_counts = Counter([h.get('predicted_label', 'Unknown') for h in history])
         disease_stats = [
@@ -11722,58 +12393,58 @@ def admin_stats():
             }
             for label, count in disease_counts.most_common()
         ]
-        
+
         # Model distribution
         model_counts = Counter([h.get('model_name', 'Unknown') for h in history])
         model_stats = [
             {'name': name, 'count': count, 'percentage': (count / total_predictions * 100)}
             for name, count in model_counts.most_common()
         ]
-        
+
         # Pipeline distribution
         pipeline_counts = Counter([h.get('pipeline_key', 'Unknown') for h in history])
         pipeline_stats = [
             {'name': name, 'count': count, 'percentage': (count / total_predictions * 100)}
             for name, count in pipeline_counts.most_common()
         ]
-        
+
         # Confidence stats
         confidences = [h.get('probability', 0) for h in history]
         avg_confidence = np.mean(confidences) if confidences else 0
         min_confidence = np.min(confidences) if confidences else 0
         max_confidence = np.max(confidences) if confidences else 0
-        
+
         # Warning/rejection stats
         warnings = sum(1 for h in history if h.get('possibly_not_tomato', False))
         rejections = sum(1 for h in history if h.get('rejected', False))
-        
+
         # Time-based stats (last 30 days)
         now = datetime.utcnow()
         daily_counts = {}
         for i in range(30):
             date = (now - timedelta(days=i)).strftime('%Y-%m-%d')
             daily_counts[date] = 0
-        
+
         for h in history:
             ts_obj = h.get('timestamp_obj')
             if ts_obj and (now - ts_obj).days < 30:
                 date_key = ts_obj.strftime('%Y-%m-%d')
                 if date_key in daily_counts:
                     daily_counts[date_key] += 1
-        
+
         # Sort by date
         daily_data = sorted(
             [{'date': k, 'count': v} for k, v in daily_counts.items()],
             key=lambda x: x['date']
         )
-        
+
         # Recent predictions (last 10)
         recent = sorted(
             history,
             key=lambda x: x.get('timestamp', ''),
             reverse=True
         )[:10]
-        
+
         stats = {
             'total_predictions': total_predictions,
             'disease_stats': disease_stats,
@@ -11789,9 +12460,9 @@ def admin_stats():
             'daily_data': daily_data,
             'recent_predictions': recent
         }
-        
-        return render_template('admin_stats.html', stats=stats)
-    
+
+        return render_template('admin_stats.html', stats=stats, shop_stats=shop_stats)
+
     except Exception as e:
         app.logger.exception('Error loading statistics')
         flash('Không thể tải thống kê', 'error')
@@ -11808,12 +12479,12 @@ def admin_export_chat():
     # read JSONL and write CSV into memory
     mem = io.StringIO()
     writer = csv.writer(mem)
-    writer.writerow(['ts', 'question', 'answer'])
+    writer.writerow(['timestamp', 'question', 'answer'])
     with open(logs_file, 'r', encoding='utf-8') as fh:
         for line in fh:
             try:
                 obj = json.loads(line)
-                writer.writerow([obj.get('ts',''), obj.get('question',''), obj.get('answer','')])
+                writer.writerow([obj.get('timestamp', obj.get('ts', '')), obj.get('question',''), obj.get('answer','')])
             except Exception:
                 continue
 
@@ -11858,7 +12529,7 @@ def admin_feedback_action():
             src_file = src_dir / file_name
             if not src_file.exists():
                 continue
-            
+
             target_dir = None
             if action == 'add_to_samples':
                 target_dir = samples_dir
@@ -11956,7 +12627,7 @@ def load_video_tutorials():
     """Load all video tutorials"""
     tutorials = []
     tutorials_file = BASE_DIR / 'data' / 'video_tutorials.jsonl'
-    
+
     if tutorials_file.exists():
         with open(tutorials_file, 'r', encoding='utf-8') as f:
             for line in f:
@@ -11965,14 +12636,14 @@ def load_video_tutorials():
                         tutorials.append(json.loads(line))
                     except json.JSONDecodeError:
                         continue
-    
+
     return tutorials
 
 def load_live_streams():
     """Load all live streams"""
     streams = []
     streams_file = BASE_DIR / 'data' / 'live_streams.jsonl'
-    
+
     if streams_file.exists():
         with open(streams_file, 'r', encoding='utf-8') as f:
             for line in f:
@@ -11981,7 +12652,7 @@ def load_live_streams():
                         streams.append(json.loads(line))
                     except json.JSONDecodeError:
                         continue
-    
+
     return streams
 
 def get_video_tutorial_by_id(tutorial_id):
@@ -12004,7 +12675,7 @@ def save_video_tutorials(tutorials):
     """Save all video tutorials"""
     tutorials_file = BASE_DIR / 'data' / 'video_tutorials.jsonl'
     tutorials_file.parent.mkdir(parents=True, exist_ok=True)
-    
+
     with open(tutorials_file, 'w', encoding='utf-8') as f:
         for tutorial in tutorials:
             f.write(json.dumps(tutorial, ensure_ascii=False) + '\n')
@@ -12013,7 +12684,7 @@ def save_live_streams(streams):
     """Save all live streams"""
     streams_file = BASE_DIR / 'data' / 'live_streams.jsonl'
     streams_file.parent.mkdir(parents=True, exist_ok=True)
-    
+
     with open(streams_file, 'w', encoding='utf-8') as f:
         for stream in streams:
             f.write(json.dumps(stream, ensure_ascii=False) + '\n')
@@ -12050,7 +12721,7 @@ def toggle_video_like(tutorial_id, user_id):
             if tutorial['id'] == tutorial_id:
                 if 'liked_by' not in tutorial:
                     tutorial['liked_by'] = []
-                
+
                 if user_id in tutorial['liked_by']:
                     tutorial['liked_by'].remove(user_id)
                     tutorial['likes'] = tutorial.get('likes', 0) - 1
@@ -12059,7 +12730,7 @@ def toggle_video_like(tutorial_id, user_id):
                     tutorial['liked_by'].append(user_id)
                     tutorial['likes'] = tutorial.get('likes', 0) + 1
                     liked = True
-                
+
                 save_video_tutorials(tutorials)
                 return liked
         return False
@@ -12072,30 +12743,30 @@ def video_tutorials():
     """Video tutorials page"""
     try:
         tutorials = load_video_tutorials()
-        
+
         # Get filter parameters
         category = request.args.get('category', '').strip()
         level = request.args.get('level', '').strip()
         search_query = request.args.get('q', '').strip()
-        
+
         # Filter tutorials
         filtered_tutorials = tutorials
-        
+
         if category:
             filtered_tutorials = [t for t in filtered_tutorials if t.get('category') == category]
-        
+
         if level:
             filtered_tutorials = [t for t in filtered_tutorials if t.get('level') == level]
-        
+
         if search_query:
             search_lower = search_query.lower()
             filtered_tutorials = [
-                t for t in filtered_tutorials 
-                if search_lower in t.get('title', '').lower() 
+                t for t in filtered_tutorials
+                if search_lower in t.get('title', '').lower()
                 or search_lower in t.get('description', '').lower()
                 or any(search_lower in tag.lower() for tag in t.get('tags', []))
             ]
-        
+
         # Sort by views (popular) by default
         sort_by = request.args.get('sort', 'popular')
         if sort_by == 'popular':
@@ -12104,14 +12775,14 @@ def video_tutorials():
             filtered_tutorials = sorted(filtered_tutorials, key=lambda x: x.get('created_at', ''), reverse=True)
         elif sort_by == 'likes':
             filtered_tutorials = sorted(filtered_tutorials, key=lambda x: x.get('likes', 0), reverse=True)
-        
+
         # Get categories and levels for filters
         categories = list(set(t.get('category', '') for t in tutorials if t.get('category')))
         levels = ['beginner', 'intermediate', 'advanced']
-        
+
         # Get featured/popular tutorials for sidebar
         popular_tutorials = sorted(tutorials, key=lambda x: x.get('views', 0), reverse=True)[:5]
-        
+
         return render_template('video_tutorials.html',
                              tutorials=filtered_tutorials,
                              popular_tutorials=popular_tutorials,
@@ -12131,20 +12802,20 @@ def video_tutorial_detail(tutorial_id):
     """Video tutorial detail page"""
     try:
         tutorial = get_video_tutorial_by_id(tutorial_id)
-        
+
         if not tutorial:
             flash('Không tìm thấy video tutorial', 'warning')
             return redirect(url_for('video_tutorials'))
-        
+
         # Increment views
         increment_video_views(tutorial_id)
         tutorial['views'] = tutorial.get('views', 0) + 1
-        
+
         # Get user like status
         user_liked = False
         if 'user_id' in session:
             user_liked = session['user_id'] in tutorial.get('liked_by', [])
-        
+
         # Get related tutorials (same category or tags)
         all_tutorials = load_video_tutorials()
         related = []
@@ -12158,10 +12829,10 @@ def video_tutorial_detail(tutorial_id):
                 if score > 0:
                     t['relevance_score'] = score
                     related.append(t)
-        
+
         related.sort(key=lambda x: x.get('relevance_score', 0), reverse=True)
         related = related[:5]
-        
+
         return render_template('video_tutorial_detail.html',
                              tutorial=tutorial,
                              related_tutorials=related,
@@ -12176,16 +12847,16 @@ def live_streaming():
     """Live streaming page"""
     try:
         streams = load_live_streams()
-        
+
         # Separate streams by status
         live_streams = [s for s in streams if s.get('status') == 'live']
         scheduled_streams = [s for s in streams if s.get('status') == 'scheduled']
         ended_streams = [s for s in streams if s.get('status') == 'ended']
-        
+
         # Sort by scheduled time
         scheduled_streams = sorted(scheduled_streams, key=lambda x: x.get('scheduled_time', ''))
         ended_streams = sorted(ended_streams, key=lambda x: x.get('scheduled_time', ''), reverse=True)[:10]
-        
+
         return render_template('live_streaming.html',
                              live_streams=live_streams,
                              scheduled_streams=scheduled_streams,
@@ -12200,16 +12871,16 @@ def live_stream_detail(stream_id):
     """Live stream detail page"""
     try:
         stream = get_live_stream_by_id(stream_id)
-        
+
         if not stream:
             flash('Không tìm thấy live stream', 'warning')
             return redirect(url_for('live_streaming'))
-        
+
         # Increment views for live and ended streams
         if stream.get('status') in ['live', 'ended']:
             increment_stream_views(stream_id)
             stream['views'] = stream.get('views', 0) + 1
-        
+
         return render_template('live_stream_detail.html', stream=stream)
     except Exception as e:
         app.logger.error(f'Error loading live stream: {e}')
@@ -12222,13 +12893,13 @@ def video_like(tutorial_id):
     try:
         if 'user_id' not in session:
             return {'success': False, 'message': 'Vui lòng đăng nhập'}, 401
-        
+
         user_id = session['user_id']
         liked = toggle_video_like(tutorial_id, user_id)
-        
+
         tutorial = get_video_tutorial_by_id(tutorial_id)
         likes = tutorial.get('likes', 0) if tutorial else 0
-        
+
         return {
             'success': True,
             'liked': liked,
@@ -12248,10 +12919,10 @@ def admin_wiki():
         articles = load_wiki_articles()
         categories = get_wiki_categories()
         tags = get_wiki_tags()
-        
+
         # Sort by created_at (newest first)
         articles.sort(key=lambda x: x.get('created_at', ''), reverse=True)
-        
+
         return render_template('admin_wiki.html',
                              articles=articles,
                              categories=categories,
@@ -12273,19 +12944,19 @@ def admin_wiki_add():
             content = request.form.get('content', '').strip()
             tags = request.form.get('tags', '').strip()
             featured = request.form.get('featured') == 'on'
-            
+
             if not title or not slug or not content:
                 flash('Vui lòng điền đầy đủ thông tin', 'warning')
                 return render_template('admin_wiki_form.html')
-            
+
             # Check if slug already exists
             if get_wiki_article_by_slug(slug):
                 flash('Slug đã tồn tại, vui lòng chọn slug khác', 'warning')
                 return render_template('admin_wiki_form.html')
-            
+
             # Parse tags
             tags_list = [t.strip() for t in tags.split(',') if t.strip()]
-            
+
             # Create article
             article = {
                 'id': str(uuid4())[:12],
@@ -12302,19 +12973,19 @@ def admin_wiki_add():
                 'tags': tags_list,
                 'featured': featured
             }
-            
+
             articles = load_wiki_articles()
             articles.append(article)
             save_wiki_articles(articles)
-            
+
             flash('Đã thêm bài viết wiki thành công', 'success')
             return redirect(url_for('admin_wiki'))
-            
+
         except Exception as e:
             app.logger.error(f'Error adding wiki article: {e}')
             flash('Lỗi khi thêm bài viết', 'error')
             return render_template('admin_wiki_form.html')
-    
+
     return render_template('admin_wiki_form.html', article=None)
 
 @app.route('/admin/wiki/<article_id>/edit', methods=['GET', 'POST'])
@@ -12322,11 +12993,11 @@ def admin_wiki_add():
 def admin_wiki_edit(article_id):
     """Edit wiki article"""
     article = get_wiki_article_by_id(article_id)
-    
+
     if not article:
         flash('Không tìm thấy bài viết', 'warning')
         return redirect(url_for('admin_wiki'))
-    
+
     if request.method == 'POST':
         try:
             title = request.form.get('title', '').strip()
@@ -12335,21 +13006,21 @@ def admin_wiki_edit(article_id):
             content = request.form.get('content', '').strip()
             tags = request.form.get('tags', '').strip()
             featured = request.form.get('featured') == 'on'
-            
+
             if not title or not slug or not content:
                 flash('Vui lòng điền đầy đủ thông tin', 'warning')
                 return render_template('admin_wiki_form.html', article=article)
-            
+
             # Check if slug changed and conflicts with another article
             if slug != article['slug']:
                 existing = get_wiki_article_by_slug(slug)
                 if existing and existing['id'] != article_id:
                     flash('Slug đã tồn tại, vui lòng chọn slug khác', 'warning')
                     return render_template('admin_wiki_form.html', article=article)
-            
+
             # Parse tags
             tags_list = [t.strip() for t in tags.split(',') if t.strip()]
-            
+
             # Update article
             articles = load_wiki_articles()
             for a in articles:
@@ -12362,23 +13033,23 @@ def admin_wiki_edit(article_id):
                     a['featured'] = featured
                     a['updated_at'] = datetime.utcnow().isoformat()
                     break
-            
+
             save_wiki_articles(articles)
-            
+
             flash('Đã cập nhật bài viết thành công', 'success')
             return redirect(url_for('admin_wiki'))
-            
+
         except Exception as e:
             app.logger.error(f'Error editing wiki article: {e}')
             flash('Lỗi khi cập nhật bài viết', 'error')
             return render_template('admin_wiki_form.html', article=article)
-    
+
     # Convert tags list to comma-separated string for form
     if article.get('tags'):
         article['tags_str'] = ', '.join(article['tags'])
     else:
         article['tags_str'] = ''
-    
+
     return render_template('admin_wiki_form.html', article=article)
 
 @app.route('/admin/wiki/<article_id>/delete', methods=['POST'])
@@ -12389,10 +13060,10 @@ def admin_wiki_delete(article_id):
         articles = load_wiki_articles()
         articles = [a for a in articles if a['id'] != article_id]
         save_wiki_articles(articles)
-        
+
         flash('Đã xóa bài viết thành công', 'success')
         return redirect(url_for('admin_wiki'))
-        
+
     except Exception as e:
         app.logger.error(f'Error deleting wiki article: {e}')
         flash('Lỗi khi xóa bài viết', 'error')
@@ -12414,23 +13085,23 @@ def api_chat():
     start_time = time.time()
     user_ip = request.remote_addr or 'unknown'
     session_id = session.get('id', 'no-session')
-    
+
     # Rate limiting
     current_time = time.time()
     CHAT_RATE_LIMITER[user_ip] = [
-        ts for ts in CHAT_RATE_LIMITER[user_ip] 
+        ts for ts in CHAT_RATE_LIMITER[user_ip]
         if current_time - ts < 60  # Chỉ giữ timestamps trong 1 phút
     ]
-    
+
     if len(CHAT_RATE_LIMITER[user_ip]) >= CHAT_RATE_LIMIT_PER_MINUTE:
         app.logger.warning(f"Rate limit exceeded for IP: {user_ip}")
         return {
             "answer": "[!] Bạn đang hỏi quá nhanh. Vui lòng đợi một chút rồi thử lại.",
             "error": "rate_limit"
         }, 429
-    
+
     CHAT_RATE_LIMITER[user_ip].append(current_time)
-    
+
     # Parse request
     try:
         data = request.get_json(force=True)
@@ -12442,33 +13113,33 @@ def api_chat():
     # Input validation
     if not user_q_raw:
         return {"answer": "Vui lòng nhập câu hỏi."}
-    
+
     if len(user_q_raw) > CHAT_MAX_QUESTION_LENGTH:
         return {
             "answer": f"[!] Câu hỏi quá dài. Vui lòng giới hạn trong {CHAT_MAX_QUESTION_LENGTH} ký tự.",
             "error": "question_too_long"
         }
-    
+
     # Sanitize input (remove excessive whitespace)
     user_q_clean = ' '.join(user_q_raw.split())
 
     # Log request
     app.logger.info(f"[CHAT] IP={user_ip} Session={session_id} Q='{user_q_clean[:100]}...'")
-    
+
     # Get response
     try:
         answer = get_gemini_response(user_q_clean)
         response_time = time.time() - start_time
         tokens_used = estimate_tokens(answer)
-        
+
         app.logger.info(f"[CHAT] Response generated in {response_time:.2f}s (~{tokens_used} tokens)")
-        
+
         # Rich logging
         try:
             logs_dir = BASE_DIR / 'data'
             logs_dir.mkdir(parents=True, exist_ok=True)
             log_file = logs_dir / 'chat_logs.jsonl'
-            
+
             entry = {
                 'timestamp': datetime.utcnow().isoformat(),
                 'question': user_q_clean,
@@ -12480,15 +13151,15 @@ def api_chat():
                 'model_used': LAST_WORKING_MODEL or 'unknown',
                 'cached': 'FAQ' in answer or 'cache' in answer.lower()
             }
-            
+
             with open(log_file, 'a', encoding='utf-8') as fh:
                 fh.write(json.dumps(entry, ensure_ascii=False) + '\n')
-                
+
         except Exception as e:
             app.logger.exception(f'Không thể ghi log chat: {e}')
-        
+
         return {"answer": answer}
-        
+
     except Exception as e:
         app.logger.exception(f"Error in api_chat: {e}")
         return {
@@ -12546,24 +13217,24 @@ def api_tts():
 def validate_request_parameters(request):
     """
     Xác thực và trích xuất các tham số từ Flask request.
-    
+
     Hàm này kiểm tra tính hợp lệ của request bao gồm:
     - File upload có tồn tại và không rỗng
     - Model name và pipeline key đã được chọn
     - Extension của file có nằm trong danh sách cho phép
-    
+
     Args:
         request (flask.Request): Flask request object chứa form data và files
-    
+
     Returns:
         dict: Dictionary chứa các key sau:
             - 'file': FileStorage object của file được upload
             - 'model_name': Tên model được chọn (str)
             - 'pipeline_key': Key của preprocessing pipeline (str)
-    
+
     Raises:
         ValidationError: Khi thiếu tham số, file không hợp lệ, hoặc extension không được hỗ trợ
-    
+
     Example:
         >>> params = validate_request_parameters(request)
         >>> print(params['model_name'])  # 'VGG19_average_hsv'
@@ -12575,7 +13246,7 @@ def validate_request_parameters(request):
                 "No file in request",
                 user_message="Không tìm thấy file."
             )
-        
+
         f = request.files['file']
         if f.filename == '':
             app.logger.warning("Empty filename in request")
@@ -12583,10 +13254,10 @@ def validate_request_parameters(request):
                 "Empty filename",
                 user_message="Bạn chưa chọn file."
             )
-        
+
         model_name = request.form.get('model')
         pipeline_key = request.form.get('pipeline')
-        
+
         if model_name is None or pipeline_key is None:
             app.logger.warning(
                 "Missing parameters - model: %s, pipeline: %s",
@@ -12597,7 +13268,7 @@ def validate_request_parameters(request):
                 details={'model': model_name, 'pipeline': pipeline_key},
                 user_message="Vui lòng chọn model và pipeline."
             )
-        
+
         if not allowed_file(f.filename):
             app.logger.warning("Invalid file extension: %s", f.filename)
             raise ValidationError(
@@ -12605,18 +13276,18 @@ def validate_request_parameters(request):
                 details={'filename': f.filename, 'allowed': list(ALLOWED_EXT)},
                 user_message="Định dạng file không hợp lệ. Chỉ chấp nhận: " + ", ".join(ALLOWED_EXT)
             )
-        
+
         app.logger.info(
             "Request validated - model: %s, pipeline: %s, file: %s",
             model_name, pipeline_key, f.filename
         )
-        
+
         return {
             'file': f,
             'model_name': model_name,
             'pipeline_key': pipeline_key
         }
-    
+
     except ValidationError:
         raise
     except Exception as e:
@@ -12636,14 +13307,14 @@ def validate_and_decode_image(file_obj):
         raw_bytes = file_obj.read()
         file_size_mb = len(raw_bytes) / (1024 * 1024)
         app.logger.debug("Image file size: %.2f MB", file_size_mb)
-        
+
         if len(raw_bytes) == 0:
             app.logger.error("Empty file uploaded")
             raise ValidationError(
                 "Empty file",
                 user_message="File rỗng, vui lòng chọn file khác."
             )
-        
+
         # Verify image integrity with PIL (also validates format)
         try:
             pil_img = Image.open(io.BytesIO(raw_bytes))
@@ -12656,28 +13327,28 @@ def validate_and_decode_image(file_obj):
                 details={'error': str(e)},
                 user_message="Ảnh hỏng hoặc không thể xác thực (corrupt)."
             ) from e
-        
+
         # Decode to OpenCV format
         file_bytes = np.frombuffer(raw_bytes, np.uint8)
         img_bgr = cv2.imdecode(file_bytes, cv2.IMREAD_COLOR)
-        
+
         if img_bgr is None:
             app.logger.error("cv2.imdecode returned None")
             raise ImageProcessingError(
                 "Failed to decode image with OpenCV",
                 user_message="Không thể đọc ảnh. Vui lòng thử file khác."
             )
-        
+
         app.logger.debug(
             "Image decoded - shape: %s, dtype: %s, size: %dx%d",
             img_bgr.shape, img_bgr.dtype, img_bgr.shape[1], img_bgr.shape[0]
         )
-        
+
         # Chuẩn hóa các kênh: bỏ kênh alpha nếu có
         if img_bgr.ndim == 3 and img_bgr.shape[2] == 4:
             app.logger.debug("Dropping alpha channel")
             img_bgr = img_bgr[..., :3]
-        
+
         if img_bgr.ndim != 3 or img_bgr.shape[2] != 3:
             app.logger.error(
                 "Invalid image dimensions - ndim: %s, shape: %s",
@@ -12688,9 +13359,9 @@ def validate_and_decode_image(file_obj):
                 details={'ndim': img_bgr.ndim, 'shape': img_bgr.shape},
                 user_message="Ảnh không hợp lệ (không có 3 kênh màu)."
             )
-        
+
         return img_bgr
-    
+
     except (ValidationError, ImageProcessingError):
         raise
     except Exception as e:
@@ -12713,24 +13384,24 @@ def prepare_image_for_prediction(img_bgr):
         scale = max_dim / float(max(h, w))
         new_w, new_h = int(w * scale), int(h * scale)
         img_bgr = cv2.resize(img_bgr, (new_w, new_h), interpolation=cv2.INTER_AREA)
-    
+
     # Quick heuristic: check whether the image looks like a leaf (enough green)
     if not is_leaf_like(img_bgr):
         raise ValidationError(
             "Image does not appear to be a tomato leaf",
             user_message="Ảnh vào có vẻ không phải lá cà chua hoặc không đủ thông tin (vui lòng tải ảnh lá rõ ràng)."
         )
-    
+
     return img_bgr
 
 
 def assess_image_quality_with_suggestions(img_bgr):
     """
     Assess image quality and provide actionable suggestions.
-    
+
     Args:
         img_bgr: Input image in BGR format
-    
+
     Returns:
         dict with:
             - is_good (bool): Whether quality is sufficient
@@ -12742,7 +13413,7 @@ def assess_image_quality_with_suggestions(img_bgr):
     """
     try:
         is_good, quality_score, issues = check_image_quality(img_bgr, min_size=100, max_blur_threshold=100)
-        
+
         # Determine quality level
         if quality_score >= 85:
             quality_level = 'Excellent'
@@ -12756,11 +13427,11 @@ def assess_image_quality_with_suggestions(img_bgr):
         else:
             quality_level = 'Poor'
             level_icon = '🔴'
-        
+
         # Generate suggestions based on issues
         suggestions = []
         warning_message = None
-        
+
         for issue in issues:
             if 'too small' in issue.lower():
                 suggestions.append('📏 Chụp ảnh với độ phân giải cao hơn hoặc chụp gần lá hơn')
@@ -12776,14 +13447,14 @@ def assess_image_quality_with_suggestions(img_bgr):
             elif 'low contrast' in issue.lower():
                 suggestions.append('🎨 Đảm bảo lá nổi bật so với background')
                 suggestions.append('📱 Điều chỉnh cài đặt camera để tăng contrast')
-        
+
         # Add general suggestions if no specific issues
         if not suggestions:
             suggestions = [
                 '[OK] Chất lượng ảnh tốt!',
                 '[TIP] Tips: Chụp khi lá đang khô để tránh phản quang'
             ]
-        
+
         # Create warning message for poor quality
         if quality_score < 50:
             warning_message = (
@@ -12795,7 +13466,7 @@ def assess_image_quality_with_suggestions(img_bgr):
                 f"[!] Chất lượng ảnh {quality_level.lower()} (điểm: {quality_score:.0f}/100). "
                 "Có thể cải thiện để được kết quả chính xác hơn."
             )
-        
+
         return {
             'is_good': is_good,
             'quality_score': round(quality_score, 1),
@@ -12805,7 +13476,7 @@ def assess_image_quality_with_suggestions(img_bgr):
             'suggestions': suggestions,
             'warning_message': warning_message
         }
-        
+
     except Exception as e:
         app.logger.exception("Error assessing image quality: %s", str(e))
         return {
@@ -12821,28 +13492,28 @@ def assess_image_quality_with_suggestions(img_bgr):
 def run_model_prediction(img_bgr, model_name, pipeline_key):
     """
     Thực hiện dự đoán bệnh cà chua từ ảnh đầu vào.
-    
+
     Pipeline xử lý:
     1. Preprocessing: Áp dụng pipeline biến đổi (HSV/CMYK/HSI/Noise reduction)
     2. Model loading: Load model từ cache hoặc disk (với LRU eviction)
     3. Prediction: Chạy forward pass qua CNN và trả về xác suất các lớp
-    
+
     Args:
         img_bgr (np.ndarray): Ảnh đầu vào ở định dạng BGR (OpenCV), shape (H, W, 3)
         model_name (str): Tên model đầy đủ (vd: 'VGG19_average_hsv')
         pipeline_key (str): Key của preprocessing pipeline (vd: 'average_hsv')
-    
+
     Returns:
         dict: Dictionary chứa kết quả dự đoán:
             - 'model': Keras model object đã được load
             - 'class_names': List tên các lớp bệnh (4 classes)
             - 'predictions': Numpy array xác suất dự đoán, shape (1, num_classes)
             - 'preprocessed': Ảnh đã qua preprocessing, shape (1, 224, 224, 3)
-    
+
     Raises:
         ImageProcessingError: Khi preprocessing thất bại
         ModelError: Khi load model hoặc prediction thất bại
-    
+
     Notes:
         - Model được cache trong RAM (LRU cache) để tăng tốc độ
         - Preprocessing pipeline phải khớp với pipeline đã train model
@@ -12852,7 +13523,7 @@ def run_model_prediction(img_bgr, model_name, pipeline_key):
         "Starting prediction - model: %s, pipeline: %s, image_shape: %s",
         model_name, pipeline_key, img_bgr.shape
     )
-    
+
     # Preprocess
     try:
         x = preprocess_image_for_model(img_bgr, pipeline_key)
@@ -12867,7 +13538,7 @@ def run_model_prediction(img_bgr, model_name, pipeline_key):
             details={'pipeline': pipeline_key, 'error': str(e)},
             user_message=f"Lỗi preprocessing: {e}"
         ) from e
-    
+
     # Load model
     try:
         model, model_class_names = load_model_by_name(model_name, pipeline_key)
@@ -12881,7 +13552,7 @@ def run_model_prediction(img_bgr, model_name, pipeline_key):
             details={'model': model_name, 'pipeline': pipeline_key, 'error': str(e)},
             user_message=f"Lỗi load model: {e}"
         ) from e
-    
+
     # Run prediction
     try:
         # Log input diagnostics
@@ -12890,19 +13561,19 @@ def run_model_prediction(img_bgr, model_name, pipeline_key):
             x.shape, x.dtype, float(x.min()), float(x.max())
         )
         app.logger.debug("Model expected input_shape: %s", getattr(model, 'input_shape', None))
-        
+
         # Run prediction with timing
         import time
         start_time = time.time()
         preds = model.predict(x, verbose=0)
         prediction_time = time.time() - start_time
-        
+
         app.logger.info(
             "Prediction completed in %.3f seconds - output shape: %s",
             prediction_time, preds.shape
         )
         app.logger.debug("Predictions: %s", preds[0].tolist())
-        
+
     except Exception as e:
         # Detailed error logging for prediction failures
         app.logger.error(
@@ -12927,7 +13598,7 @@ def run_model_prediction(img_bgr, model_name, pipeline_key):
             },
             user_message=f"Lỗi khi chạy model.predict: {e}. Kiểm tra log server để biết chi tiết."
         ) from e
-    
+
     # Validate output
     try:
         num_outputs = preds.shape[-1] if preds.ndim > 1 else 1
@@ -12959,10 +13630,10 @@ def run_model_prediction(img_bgr, model_name, pipeline_key):
             details={'error': str(e)},
             user_message="Lỗi xác thực kết quả prediction"
         ) from e
-    
+
     # Get predicted index for Grad-CAM
     pred_index = int(np.argmax(preds[0]))
-    
+
     app.logger.info("Prediction successful")
     return {
         'model': model,
@@ -12981,7 +13652,7 @@ def process_prediction_results(preds, class_names):
     pairs = list(zip(class_names, probs))
     pairs_sorted = sorted(pairs, key=lambda p: p[1], reverse=True)
     predicted_label, predicted_prob = pairs_sorted[0]
-    
+
     return {
         'label': predicted_label,
         'probability': predicted_prob,
@@ -13000,10 +13671,10 @@ def save_display_image(preprocessed_img, pipeline_key, filename=None):
     display_img = revert_for_display(preprocessed_img[0], pipeline_key)
     uploaded_dir = BASE_DIR / "static" / "uploaded"
     uploaded_dir.mkdir(parents=True, exist_ok=True)
-    
+
     if filename is None:
         filename = "last_input.png"
-    
+
     out_path = uploaded_dir / filename
     cv2.imwrite(str(out_path), cv2.cvtColor(display_img, cv2.COLOR_RGB2BGR))
     return url_for('static', filename=f'uploaded/{filename}')
@@ -13013,11 +13684,57 @@ def get_disease_information(predicted_label):
     Get disease information from database.
     Returns: dict with disease info
     """
-    return DISEASE_INFO.get(predicted_label, {
+    disease_info = DISEASE_INFO.get(predicted_label, {
         "name": predicted_label,
         "definition": "Không có thông tin định nghĩa cho bệnh này.",
         "prevention": ["Không có thông tin phòng ngừa cụ thể."]
     })
+
+    treatment_plans = {
+        "Tomato_Early_blight": [
+            "Loại bỏ lá bệnh và tiêu hủy, không cho vào phân ủ.",
+            "Có thể dùng thuốc gốc đồng hoặc thuốc trừ nấm được đăng ký cho cà chua theo nhãn thuốc.",
+        ],
+        "Tomato_Septoria_leaf_spot": [
+            "Tỉa bỏ lá bệnh, vệ sinh dụng cụ và giữ tán lá khô thoáng.",
+            "Cân nhắc thuốc gốc đồng hoặc thuốc trừ nấm phù hợp theo hướng dẫn trên nhãn.",
+        ],
+        "Tomato_Bacterial_spot": [
+            "Loại bỏ phần bệnh và tránh làm văng nước từ cây bệnh sang cây khỏe.",
+            "Có thể dùng chế phẩm gốc đồng theo đúng liều, thời gian cách ly và nhãn đăng ký.",
+        ],
+        "Tomato_Late_blight": [
+            "Cô lập, loại bỏ cây bệnh nặng và tiêu hủy ngay để hạn chế lây lan.",
+            "Liên hệ cán bộ bảo vệ thực vật để chọn thuốc trừ nấm được phép dùng cho cà chua.",
+        ],
+        "Tomato_Leaf_Mold": [
+            "Tăng thông gió, giảm ẩm và tỉa bỏ lá nhiễm bệnh.",
+            "Dùng thuốc trừ nấm phù hợp nhà kính theo nhãn thuốc và thời gian cách ly.",
+        ],
+        "Tomato__Tomato_YellowLeaf__Curl_Virus": [
+            "Không có thuốc trị virus trực tiếp; loại bỏ cây bệnh nặng để giảm nguồn lây.",
+            "Kiểm soát bọ phấn bằng biện pháp IPM và thuốc được đăng ký theo hướng dẫn.",
+        ],
+        "Tomato__Target_Spot": [
+            "Tỉa lá bệnh, vệ sinh tàn dư và tránh tưới lên lá.",
+            "Cân nhắc thuốc trừ nấm phù hợp theo nhãn và thời gian cách ly.",
+        ],
+        "Tomato_Spider_mites_Two_spotted_spider_mite": [
+            "Rửa nhẹ mặt dưới lá, loại bỏ lá bị hại nặng và kiểm tra mặt dưới lá thường xuyên.",
+            "Ưu tiên thiên địch; chỉ dùng thuốc trừ nhện được đăng ký khi mật độ vượt ngưỡng.",
+        ],
+        "Tomato_healthy": [
+            "Chưa cần dùng thuốc. Tiếp tục theo dõi cây và duy trì vệ sinh vườn.",
+        ],
+    }
+    disease_info = dict(disease_info)
+    disease_info['treatment_plan'] = treatment_plans.get(predicted_label, [
+        "Chưa có phác đồ thuốc riêng cho kết quả này; nên tham khảo cán bộ bảo vệ thực vật.",
+    ])
+    disease_info['treatment_warning'] = (
+        "Không tự ý pha trộn thuốc. Luôn đọc nhãn, dùng bảo hộ và tuân thủ thời gian cách ly."
+    )
+    return disease_info
 
 def save_prediction_history(prediction_data):
     """
@@ -13028,7 +13745,7 @@ def save_prediction_history(prediction_data):
         history_dir = BASE_DIR / 'data'
         history_dir.mkdir(parents=True, exist_ok=True)
         history_file = history_dir / 'prediction_history.jsonl'
-        
+
         prediction_id = str(uuid4())[:8]
         entry = {
             'id': prediction_id,
@@ -13044,10 +13761,10 @@ def save_prediction_history(prediction_data):
             'image_path': prediction_data.get('image_path'),
             'severity': prediction_data.get('severity')  # Add severity data
         }
-        
+
         with open(history_file, 'a', encoding='utf-8') as f:
             f.write(json.dumps(entry, ensure_ascii=False) + '\n')
-        
+
         app.logger.info(f"Saved prediction history: {prediction_id}")
         return prediction_id
     except Exception:
@@ -13057,14 +13774,14 @@ def save_prediction_history(prediction_data):
 def calculate_severity_assessment(model, img_array, predicted_label, confidence, pred_index):
     """
     Calculate disease severity for prediction.
-    
+
     Args:
         model: Keras model
         img_array: Preprocessed image array
         predicted_label: Predicted disease class
         confidence: Model confidence (0-1)
         pred_index: Index of predicted class
-    
+
     Returns:
         severity_dict: Severity assessment dictionary
     """
@@ -13091,7 +13808,7 @@ def calculate_severity_assessment(model, img_array, predicted_label, confidence,
 def assess_prediction_quality(img_bgr, predicted_prob):
     """
     Đánh giá chất lượng dự đoán dựa trên similarity với tập mẫu.
-    
+
     Thuật toán:
     1. Tính similarity với positive samples (lá cà chua) và negative samples (không phải lá cà chua)
     2. Sử dụng kết hợp histogram correlation + deep embedding (MobileNetV2) cosine similarity
@@ -13100,18 +13817,18 @@ def assess_prediction_quality(img_bgr, predicted_prob):
        - Rule 2: neg_sim > pos_sim AND neg_sim >= 0.65 → reject
        - Rule 3: pos_sim < POS_SIM_THRESH (0.60) AND neg_sim >= 0.60 → reject
        - Rule 4: pos_sim < 0.40 AND predicted_prob < MIN_MODEL_CONF → warning
-    
+
     Args:
         img_bgr (np.ndarray): Ảnh đầu vào BGR format, shape (H, W, 3)
         predicted_prob (float): Xác suất dự đoán cao nhất từ model (0-1)
-    
+
     Returns:
         dict: Kết quả đánh giá chất lượng:
             - 'possibly_not_tomato' (bool): Cảnh báo ảnh có thể không phải lá cà chua
             - 'rejected_not_tomato' (bool): Từ chối ảnh (chắc chắn không phải lá cà chua)
             - 'show_feedback' (bool): Hiển thị nút feedback cho user
             - 'sim_info' (dict): Thông tin chi tiết về similarity scores
-    
+
     Notes:
         - Similarity check chỉ chạy khi có sample_features.pkl
         - Histogram correlation range: [-1, 1], higher is more similar
@@ -13121,40 +13838,40 @@ def assess_prediction_quality(img_bgr, predicted_prob):
     possibly_not_tomato = False
     rejected_not_tomato = False
     sim_info = None
-    
+
     try:
         sim_info = compute_sample_similarity(img_bgr)
         if sim_info and sim_info.get('has_samples'):
             pos_sim = sim_info.get('positive_sim', 0.0)
             neg_sim = sim_info.get('negative_sim', 0.0)
             combined = sim_info.get('combined_score', 0.0)
-            
-            app.logger.info("Sample check: pos_sim=%.3f, neg_sim=%.3f, combined=%.3f", 
+
+            app.logger.info("Sample check: pos_sim=%.3f, neg_sim=%.3f, combined=%.3f",
                           pos_sim, neg_sim, combined)
-            
+
             # IMPROVED REJECTION LOGIC
             # Case 1: Very high negative similarity -> likely not tomato
             if neg_sim >= NEG_SIM_THRESH:
                 rejected_not_tomato = True
-                app.logger.info("Rejected: neg_sim (%.3f) >= threshold (%.3f)", 
+                app.logger.info("Rejected: neg_sim (%.3f) >= threshold (%.3f)",
                               neg_sim, NEG_SIM_THRESH)
-            
+
             # Case 2: Negative similarity much higher than positive -> reject
             elif neg_sim > pos_sim and neg_sim >= 0.65:
                 rejected_not_tomato = True
-                app.logger.info("Rejected: neg_sim (%.3f) > pos_sim (%.3f) and neg_sim >= 0.65", 
+                app.logger.info("Rejected: neg_sim (%.3f) > pos_sim (%.3f) and neg_sim >= 0.65",
                               neg_sim, pos_sim)
-            
+
             # Case 3: Low positive similarity AND negative similarity is significant
             elif pos_sim < POS_SIM_THRESH and neg_sim >= 0.60:
                 rejected_not_tomato = True
-                app.logger.info("Rejected: pos_sim (%.3f) < threshold (%.3f) AND neg_sim (%.3f) >= 0.60", 
+                app.logger.info("Rejected: pos_sim (%.3f) < threshold (%.3f) AND neg_sim (%.3f) >= 0.60",
                               pos_sim, POS_SIM_THRESH, neg_sim)
-            
+
             # Case 4: Warning - unclear image (only if both pos_sim is very low AND model conf is low)
             elif pos_sim < 0.40 and predicted_prob < MIN_MODEL_CONF:
                 possibly_not_tomato = True
-                app.logger.info("Warning: pos_sim=%.3f < 0.40 AND predicted_prob=%.3f < MIN_MODEL_CONF", 
+                app.logger.info("Warning: pos_sim=%.3f < 0.40 AND predicted_prob=%.3f < MIN_MODEL_CONF",
                               pos_sim, predicted_prob)
         else:
             # No sample data: rely on model confidence
@@ -13162,11 +13879,11 @@ def assess_prediction_quality(img_bgr, predicted_prob):
                 possibly_not_tomato = True
     except Exception:
         app.logger.exception('Error during similarity check')
-    
+
     # Show feedback controls when system suspects non-tomato or low confidence
     # Always show feedback for rejected images to allow user correction
     show_feedback = rejected_not_tomato or (possibly_not_tomato and predicted_prob < 0.95)
-    
+
     return {
         'possibly_not_tomato': possibly_not_tomato,
         'rejected_not_tomato': rejected_not_tomato,
@@ -13184,61 +13901,61 @@ def batch_predict():
     request_id = str(uuid4())[:8]
     app.logger.info("=" * 50)
     app.logger.info("New BATCH prediction request [ID: %s]", request_id)
-    
+
     try:
         # Get model and pipeline parameters
         model_name = request.form.get('model', 'VGG19')
         pipeline_key = request.form.get('pipeline', 'average_hsv')
-        
+
         # Save to session
         session['last_model'] = model_name
         session['last_pipeline'] = pipeline_key
-        
+
         # Get all uploaded files
         files = request.files.getlist('images')
-        
+
         if not files or len(files) == 0:
             raise ValidationError(
                 "No files uploaded",
                 user_message="Vui lòng chọn ít nhất một ảnh để dự đoán"
             )
-        
+
         if len(files) > 10:
             raise ValidationError(
                 f"Too many files: {len(files)}",
                 user_message="Chỉ được upload tối đa 10 ảnh cùng lúc"
             )
-        
+
         app.logger.info("[%s] Processing %d images", request_id, len(files))
-        
+
         results = []
         failed_images = []
-        
+
         for idx, file in enumerate(files):
             try:
-                app.logger.info("[%s] Processing image %d/%d: %s", 
+                app.logger.info("[%s] Processing image %d/%d: %s",
                               request_id, idx + 1, len(files), file.filename)
-                
+
                 # Validate and decode image
                 img_bgr = validate_and_decode_image(file)
-                
+
                 # Prepare image
                 img_bgr = prepare_image_for_prediction(img_bgr)
-                
+
                 # Assess image quality
                 image_quality = assess_image_quality_with_suggestions(img_bgr)
-                
+
                 # Run prediction
                 prediction_result = run_model_prediction(
                     img_bgr, model_name, pipeline_key
                 )
-                
+
                 # Process results
                 pred_results = process_prediction_results(
                     prediction_result['predictions'],
                     prediction_result['class_names']
                 )
-                
+
                 # Save image with unique name
                 image_filename = f"batch_{request_id}_{idx}_{file.filename}"
                 image_path = save_display_image(
@@ -13246,10 +13963,10 @@ def batch_predict():
                     pipeline_key,
                     filename=image_filename
                 )
-                
+
                 # Get disease info
                 disease_info = get_disease_information(pred_results['label'])
-                
+
                 # Calculate severity
                 severity = calculate_severity_assessment(
                     model=prediction_result['model'],
@@ -13258,10 +13975,10 @@ def batch_predict():
                     confidence=pred_results['probability'],
                     pred_index=prediction_result['pred_index']
                 )
-                
+
                 # Assess quality
                 quality = assess_prediction_quality(img_bgr, pred_results['probability'])
-                
+
                 # Save to history
                 prediction_id = save_prediction_history({
                     'user_id': session.get('user_id'),
@@ -13275,7 +13992,7 @@ def batch_predict():
                     'image_path': image_path,
                     'severity': severity
                 })
-                
+
                 results.append({
                     'filename': file.filename,
                     'success': True,
@@ -13290,13 +14007,13 @@ def batch_predict():
                     'severity': severity,
                     'image_quality': image_quality
                 })
-                
+
                 app.logger.info(
                     "[%s] Image %d/%d completed: %s (%.2f%%)",
                     request_id, idx + 1, len(files),
                     pred_results['label'], pred_results['probability'] * 100
                 )
-                
+
             except Exception as e:
                 app.logger.error(
                     "[%s] Error processing image %d (%s): %s",
@@ -13306,13 +14023,13 @@ def batch_predict():
                     'filename': file.filename,
                     'error': str(e)
                 })
-        
+
         app.logger.info(
             "[%s] Batch prediction completed: %d successful, %d failed",
             request_id, len(results), len(failed_images)
         )
         app.logger.info("=" * 50)
-        
+
         return render_template(
             'batch_result.html',
             results=results,
@@ -13323,7 +14040,7 @@ def batch_predict():
             successful=len(results),
             failed=len(failed_images)
         )
-        
+
     except AppException as e:
         app.logger.error(
             "[%s] Application error in batch_predict: %s - %s",
@@ -13331,7 +14048,7 @@ def batch_predict():
         )
         flash(e.user_message)
         return redirect(url_for('index'))
-    
+
     except Exception as e:
         app.logger.exception(
             "[%s] Unexpected error in batch_predict: %s",
@@ -13361,7 +14078,7 @@ def compare_predict():
     request_id = str(uuid4())[:8]
     app.logger.info("=" * 50)
     app.logger.info("New COMPARE prediction request [ID: %s]", request_id)
-    
+
     try:
         # Get image
         file = request.files.get('file')
@@ -13370,23 +14087,23 @@ def compare_predict():
                 "No file uploaded",
                 user_message="Vui lòng chọn ảnh để so sánh"
             )
-        
+
         # Get selected models and pipelines
         selected_models = request.form.getlist('models')
         selected_pipelines = request.form.getlist('pipelines')
-        
+
         if not selected_models:
             raise ValidationError(
                 "No models selected",
                 user_message="Vui lòng chọn ít nhất một model"
             )
-        
+
         if not selected_pipelines:
             raise ValidationError(
                 "No pipelines selected",
                 user_message="Vui lòng chọn ít nhất một pipeline"
             )
-        
+
         # Limit combinations
         total_combinations = len(selected_models) * len(selected_pipelines)
         if total_combinations > 20:
@@ -13394,25 +14111,25 @@ def compare_predict():
                 f"Too many combinations: {total_combinations}",
                 user_message=f"Quá nhiều tổ hợp ({total_combinations}). Tối đa 20 tổ hợp (vd: 4 models × 5 pipelines)"
             )
-        
+
         app.logger.info(
             "[%s] Comparing %d models × %d pipelines = %d combinations",
             request_id, len(selected_models), len(selected_pipelines), total_combinations
         )
-        
+
         # Validate and decode image once
         img_bgr = validate_and_decode_image(file)
         img_bgr = prepare_image_for_prediction(img_bgr)
-        
+
         # Save original image for display
         uploaded_dir = BASE_DIR / "static" / "uploaded"
         uploaded_dir.mkdir(parents=True, exist_ok=True)
         compare_img_path = uploaded_dir / f"compare_{request_id}.png"
         cv2.imwrite(str(compare_img_path), img_bgr)
         image_url = url_for('static', filename=f'uploaded/compare_{request_id}.png')
-        
+
         results = []
-        
+
         for model_name in selected_models:
             for pipeline_key in selected_pipelines:
                 try:
@@ -13420,24 +14137,24 @@ def compare_predict():
                         "[%s] Testing: %s + %s",
                         request_id, model_name, pipeline_key
                     )
-                    
+
                     # Run prediction
                     prediction_result = run_model_prediction(
                         img_bgr.copy(), model_name, pipeline_key
                     )
-                    
+
                     # Process results
                     pred_results = process_prediction_results(
                         prediction_result['predictions'],
                         prediction_result['class_names']
                     )
-                    
+
                     # Get disease info
                     disease_info = get_disease_information(pred_results['label'])
-                    
+
                     # Assess quality
                     quality = assess_prediction_quality(img_bgr, pred_results['probability'])
-                    
+
                     results.append({
                         'model_name': model_name,
                         'pipeline_key': pipeline_key,
@@ -13449,13 +14166,13 @@ def compare_predict():
                         'all_probs': pred_results['all_probs'][:5],  # Top 5 only
                         'success': True
                     })
-                    
+
                     app.logger.info(
                         "[%s] %s + %s: %s (%.2f%%)",
                         request_id, model_name, pipeline_key,
                         pred_results['label'], pred_results['probability'] * 100
                     )
-                    
+
                 except Exception as e:
                     app.logger.error(
                         "[%s] Error with %s + %s: %s",
@@ -13467,13 +14184,13 @@ def compare_predict():
                         'success': False,
                         'error': str(e)
                     })
-        
+
         app.logger.info(
             "[%s] Comparison completed: %d/%d successful",
             request_id, sum(1 for r in results if r.get('success')), len(results)
         )
         app.logger.info("=" * 50)
-        
+
         return render_template(
             'compare_result.html',
             results=results,
@@ -13482,7 +14199,7 @@ def compare_predict():
             successful=sum(1 for r in results if r.get('success')),
             failed=sum(1 for r in results if not r.get('success'))
         )
-        
+
     except AppException as e:
         app.logger.error(
             "[%s] Application error in compare_predict: %s",
@@ -13490,7 +14207,7 @@ def compare_predict():
         )
         flash(e.user_message)
         return redirect(url_for('compare'))
-    
+
     except Exception as e:
         app.logger.exception(
             "[%s] Unexpected error in compare_predict: %s",
@@ -13508,12 +14225,12 @@ def predict():
     request_id = str(uuid4())[:8]
     app.logger.info("=" * 50)
     app.logger.info("New prediction request [ID: %s]", request_id)
-    
+
     try:
         # Bước 1: Xác thực tham số request
         app.logger.info("[%s] Step 1: Validating request parameters", request_id)
         params = validate_request_parameters(request)
-        
+
         # Save user choices to session
         session['last_model'] = params['model_name']
         session['last_pipeline'] = params['pipeline_key']
@@ -13521,32 +14238,32 @@ def predict():
             "[%s] Session updated - model: %s, pipeline: %s",
             request_id, params['model_name'], params['pipeline_key']
         )
-        
+
         # Bước 2: Xác thực và giải mã ảnh
         app.logger.info("[%s] Step 2: Validating and decoding image", request_id)
         img_bgr = validate_and_decode_image(params['file'])
-        
+
         # Bước 3: Chuẩn bị ảnh (resize, xác thực là lá cây)
         app.logger.info("[%s] Step 3: Preparing image for prediction", request_id)
         img_bgr = prepare_image_for_prediction(img_bgr)
-        
+
         # Bước 3.5: Assess image quality
         app.logger.info("[%s] Step 3.5: Assessing image quality", request_id)
         image_quality = assess_image_quality_with_suggestions(img_bgr)
         app.logger.info(
             "[%s] Image quality: %s (score: %.1f/100, issues: %d)",
-            request_id, image_quality['quality_level'], 
+            request_id, image_quality['quality_level'],
             image_quality['quality_score'], len(image_quality['issues'])
         )
-        
+
         # Bước 4: Chạy dự đoán model
         app.logger.info("[%s] Step 4: Running model prediction", request_id)
         prediction_result = run_model_prediction(
-            img_bgr, 
-            params['model_name'], 
+            img_bgr,
+            params['model_name'],
             params['pipeline_key']
         )
-        
+
         # Bước 5: Xử lý kết quả dự đoán
         app.logger.info("[%s] Step 5: Processing prediction results", request_id)
         results = process_prediction_results(
@@ -13557,18 +14274,18 @@ def predict():
             "[%s] Predicted: %s (confidence: %.2f%%)",
             request_id, results['label'], results['probability'] * 100
         )
-        
+
         # Bước 6: Lưu ảnh hiển thị
         app.logger.info("[%s] Step 6: Saving display image", request_id)
         image_path = save_display_image(
             prediction_result['preprocessed'],
             params['pipeline_key']
         )
-        
+
         # Bước 7: Lấy thông tin bệnh
         app.logger.info("[%s] Step 7: Getting disease information", request_id)
         disease_info = get_disease_information(results['label'])
-        
+
         # Bước 7.5: Calculate disease severity
         app.logger.info("[%s] Step 7.5: Calculating disease severity", request_id)
         severity = calculate_severity_assessment(
@@ -13578,11 +14295,11 @@ def predict():
             confidence=results['probability'],
             pred_index=prediction_result['pred_index']
         )
-        
+
         # Bước 8: Đánh giá chất lượng dự đoán
         app.logger.info("[%s] Step 8: Assessing prediction quality", request_id)
         quality = assess_prediction_quality(img_bgr, results['probability'])
-        
+
         # Bước 9: Lưu lịch sử dự đoán
         app.logger.info("[%s] Step 9: Saving prediction history", request_id)
         prediction_id = save_prediction_history({
@@ -13597,25 +14314,25 @@ def predict():
             'image_path': image_path,
             'severity': severity
         })
-        
+
         # Award points for prediction
         if 'user_id' in session and session.get('user_id') != 'admin':
             try:
                 user_id = session['user_id']
                 add_points(user_id, 10, 'prediction', 'Dự đoán bệnh cà chua')
-                
+
                 # Update quest progress
                 update_quest_progress(user_id, 'scan', increment=1)
-                
+
                 # Check for new achievements
                 check_and_award_achievements(user_id, 'scan', {'disease': results['label']})
-                
+
                 user = get_user_by_id(user_id)
                 if user:
                     session['user_points'] = user.get('points', 0)
             except Exception as e:
                 app.logger.error(f'Failed to award prediction points: {e}')
-        
+
         # Step 10: Render result
         app.logger.info(
             "[%s] Step 10: Rendering result (quality: %s, severity: %s)",
@@ -13623,7 +14340,7 @@ def predict():
         )
         app.logger.info("[%s] Prediction request completed successfully", request_id)
         app.logger.info("=" * 50)
-        
+
         return render_template(
             'result.html',
             model_name=params['model_name'],
@@ -13640,9 +14357,10 @@ def predict():
             sim_info=quality['sim_info'],
             prediction_id=prediction_id,
             severity=severity,
-            image_quality=image_quality
+            image_quality=image_quality,
+            shop_recommendations=get_products_for_disease(results['label'])
         )
-    
+
     except AppException as e:
         # Handle known application exceptions
         app.logger.error(
@@ -13652,7 +14370,7 @@ def predict():
         )
         flash(e.user_message)
         return redirect(url_for('index'))
-    
+
     except Exception as e:
         # Handle unexpected exceptions
         app.logger.exception(
@@ -13661,7 +14379,7 @@ def predict():
         )
         flash("Lỗi không mong muốn. Vui lòng thử lại hoặc liên hệ quản trị viên.")
         return redirect(url_for('index'))
-    
+
     finally:
         app.logger.debug("[%s] Predict request handler finished", request_id)
 
@@ -13710,29 +14428,29 @@ def api_enhance_image():
     try:
         if 'file' not in request.files:
             return {'ok': False, 'error': 'No file uploaded'}, 400
-        
+
         file = request.files['file']
         denoise = request.form.get('denoise', 'true').lower() == 'true'
         sharpen = request.form.get('sharpen', 'true').lower() == 'true'
         adjust_brightness = request.form.get('adjust_brightness', 'true').lower() == 'true'
-        
+
         # Read image
         raw_bytes = file.read()
         arr = np.frombuffer(raw_bytes, np.uint8)
         img_bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
-        
+
         if img_bgr is None:
             return {'ok': False, 'error': 'Invalid image file'}, 400
-        
+
         # Enhance image
         from utils import enhance_image_quality
         enhanced = enhance_image_quality(img_bgr, denoise, sharpen, adjust_brightness)
-        
+
         # Encode to base64
         import base64
         _, buffer = cv2.imencode('.jpg', enhanced)
         img_base64 = base64.b64encode(buffer).decode('utf-8')
-        
+
         return {
             'ok': True,
             'enhanced_image': f'data:image/jpeg;base64,{img_base64}',
@@ -13742,7 +14460,7 @@ def api_enhance_image():
                 'adjust_brightness': adjust_brightness
             }
         }
-        
+
     except Exception as e:
         app.logger.exception("Error enhancing image")
         return {'ok': False, 'error': str(e)}, 500
@@ -13754,21 +14472,21 @@ def api_check_quality():
     try:
         if 'file' not in request.files:
             return {'ok': False, 'error': 'No file uploaded'}, 400
-        
+
         file = request.files['file']
-        
+
         # Read image
         raw_bytes = file.read()
         arr = np.frombuffer(raw_bytes, np.uint8)
         img_bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
-        
+
         if img_bgr is None:
             return {'ok': False, 'error': 'Invalid image file'}, 400
-        
+
         # Check quality
         from utils import check_image_quality
         is_good, quality_score, issues = check_image_quality(img_bgr)
-        
+
         return {
             'ok': True,
             'quality': {
@@ -13783,7 +14501,7 @@ def api_check_quality():
                 'size_kb': len(raw_bytes) / 1024
             }
         }
-        
+
     except Exception as e:
         app.logger.exception("Error checking image quality")
         return {'ok': False, 'error': str(e)}, 500
@@ -13795,41 +14513,41 @@ def api_detect_leaf():
     try:
         if 'file' not in request.files:
             return {'ok': False, 'error': 'No file uploaded'}, 400
-        
+
         file = request.files['file']
-        
+
         # Read image
         raw_bytes = file.read()
         arr = np.frombuffer(raw_bytes, np.uint8)
         img_bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
-        
+
         if img_bgr is None:
             return {'ok': False, 'error': 'Invalid image file'}, 400
-        
+
         # Detect leaf
         from utils import detect_leaf_region
         mask, bbox, leaf_img = detect_leaf_region(img_bgr)
-        
+
         if bbox is None:
             return {
                 'ok': True,
                 'leaf_detected': False,
                 'message': 'No leaf region detected'
             }
-        
+
         # Draw bounding box on original image
         x, y, w, h = bbox
         img_with_bbox = img_bgr.copy()
         cv2.rectangle(img_with_bbox, (x, y), (x + w, y + h), (0, 255, 0), 3)
-        
+
         # Encode images to base64
         import base64
         _, buffer_bbox = cv2.imencode('.jpg', img_with_bbox)
         _, buffer_leaf = cv2.imencode('.jpg', leaf_img)
-        
+
         img_bbox_base64 = base64.b64encode(buffer_bbox).decode('utf-8')
         img_leaf_base64 = base64.b64encode(buffer_leaf).decode('utf-8')
-        
+
         return {
             'ok': True,
             'leaf_detected': True,
@@ -13837,7 +14555,7 @@ def api_detect_leaf():
             'image_with_bbox': f'data:image/jpeg;base64,{img_bbox_base64}',
             'leaf_image': f'data:image/jpeg;base64,{img_leaf_base64}'
         }
-        
+
     except Exception as e:
         app.logger.exception("Error detecting leaf")
         return {'ok': False, 'error': str(e)}, 500
@@ -13846,8 +14564,8 @@ def api_detect_leaf():
 @app.route('/webcam')
 def webcam():
     """Real-time webcam disease detection page."""
-    return render_template('webcam.html', 
-                         models=MODELS, 
+    return render_template('webcam.html',
+                         models=MODELS,
                          pipelines=PIPELINES.keys(),
                          default_model=DEFAULT_MODEL,
                          default_pipeline=DEFAULT_PIPELINE)
@@ -13873,37 +14591,37 @@ def api_webcam_predict():
         data = request.get_json()
         if not data or 'image' not in data:
             return {'ok': False, 'error': 'No image data'}, 400
-        
+
         import base64
         img_base64 = data['image'].split(',')[1] if ',' in data['image'] else data['image']
         img_bytes = base64.b64decode(img_base64)
-        
+
         arr = np.frombuffer(img_bytes, np.uint8)
         img_bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
-        
+
         if img_bgr is None:
             return {'ok': False, 'error': 'Invalid image'}, 400
-        
+
         # Optional: Assess image quality (non-blocking for webcam)
         image_quality = assess_image_quality_with_suggestions(img_bgr)
-        
+
         model_name = data.get('model', DEFAULT_MODEL)
         pipeline_key = data.get('pipeline', DEFAULT_PIPELINE)
-        
+
         # Load model
         model, model_class_names = load_model_by_name(model_name, pipeline_key)
-        
+
         # Preprocess and predict
         pipeline_fn = PIPELINES[pipeline_key][0]  # Extract function from tuple
         img_processed = pipeline_fn(img_bgr)
         img_processed = cv2.resize(img_processed, (224, 224))
         img_array = np.expand_dims(img_processed.astype('float32'), axis=0)  # Already normalized by pipeline
-        
+
         preds = model.predict(img_array, verbose=0)
         pred_class_idx = int(np.argmax(preds[0]))
         confidence = float(preds[0][pred_class_idx])
         pred_class = model_class_names[pred_class_idx]
-        
+
         # Calculate severity
         severity = calculate_severity_assessment(
             model=model,
@@ -13912,12 +14630,40 @@ def api_webcam_predict():
             confidence=confidence,
             pred_index=pred_class_idx
         )
-        
+
         # Get all class probabilities
         all_probs = {model_class_names[i]: float(preds[0][i]) for i in range(len(model_class_names))}
-        
+
+        prediction_id = save_prediction_history({
+            'user_id': session.get('user_id'),
+            'user_email': session.get('user_email'),
+            'model_name': model_name,
+            'pipeline_key': pipeline_key,
+            'predicted_label': pred_class,
+            'probability': confidence,
+            'possibly_not_tomato': False,
+            'rejected': False,
+            'image_path': '',
+            'severity': severity,
+            'source': 'webcam'
+        })
+
+        if session.get('user_id') and session.get('user_id') != 'admin':
+            try:
+                user_id = session['user_id']
+                add_points(user_id, 10, 'prediction', 'Dự đoán bệnh bằng webcam')
+                update_quest_progress(user_id, 'scan', increment=1)
+                check_and_award_achievements(user_id, 'scan', {'disease': pred_class})
+                user = get_user_by_id(user_id)
+                if user:
+                    session['user_points'] = user.get('points', 0)
+            except Exception as point_error:
+                app.logger.error(f'Failed to award webcam prediction points: {point_error}')
+
         return {
             'ok': True,
+            'prediction_id': prediction_id,
+            'recommendations': get_products_for_disease(pred_class),
             'prediction': {
                 'class': pred_class,
                 'confidence': confidence,
@@ -13926,7 +14672,7 @@ def api_webcam_predict():
             },
             'image_quality': image_quality
         }
-        
+
     except Exception as e:
         app.logger.exception("Error in webcam prediction")
         return {'ok': False, 'error': str(e)}, 500
@@ -13939,11 +14685,11 @@ def get_conversation(user1_id, user2_id):
     try:
         conversations_file = BASE_DIR / 'data' / 'conversations.jsonl'
         conversations_file.parent.mkdir(parents=True, exist_ok=True)
-        
+
         # Sort IDs để đảm bảo consistency
         participant_ids = sorted([user1_id, user2_id])
         conv_id = f"{participant_ids[0]}_{participant_ids[1]}"
-        
+
         # Tìm conversation hiện có
         if conversations_file.exists():
             with open(conversations_file, 'r', encoding='utf-8') as f:
@@ -13952,7 +14698,7 @@ def get_conversation(user1_id, user2_id):
                         conv = json.loads(line)
                         if conv['id'] == conv_id:
                             return conv
-        
+
         # Tạo conversation mới
         conversation = {
             'id': conv_id,
@@ -13961,12 +14707,12 @@ def get_conversation(user1_id, user2_id):
             'last_message_at': datetime.now().isoformat(),
             'unread_count': {participant_ids[0]: 0, participant_ids[1]: 0}
         }
-        
+
         with open(conversations_file, 'a', encoding='utf-8') as f:
             f.write(json.dumps(conversation, ensure_ascii=False) + '\n')
-        
+
         return conversation
-        
+
     except Exception as e:
         app.logger.exception('Error in get_conversation')
         return None
@@ -13977,7 +14723,7 @@ def get_user_conversations(user_id):
         conversations_file = BASE_DIR / 'data' / 'conversations.jsonl'
         if not conversations_file.exists():
             return []
-        
+
         user_convs = []
         with open(conversations_file, 'r', encoding='utf-8') as f:
             for line in f:
@@ -13986,7 +14732,7 @@ def get_user_conversations(user_id):
                     if user_id in conv['participants']:
                         # Lấy thông tin user kia
                         other_user_id = [uid for uid in conv['participants'] if uid != user_id][0]
-                        
+
                         # Xử lý trường hợp admin (không có trong users.jsonl)
                         if other_user_id == 'admin':
                             conv['other_user'] = {
@@ -14007,18 +14753,18 @@ def get_user_conversations(user_id):
                             else:
                                 # Skip conversation nếu không tìm thấy user
                                 continue
-                        
+
                         # Lấy tin nhắn cuối
                         last_msg = get_last_message(conv['id'])
                         conv['last_message'] = last_msg
                         conv['unread_count_user'] = conv.get('unread_count', {}).get(user_id, 0)
-                        
+
                         user_convs.append(conv)
-        
+
         # Sắp xếp theo thời gian tin nhắn cuối
         user_convs.sort(key=lambda x: x.get('last_message_at', ''), reverse=True)
         return user_convs
-        
+
     except Exception as e:
         app.logger.exception('Error in get_user_conversations')
         return []
@@ -14029,7 +14775,7 @@ def get_last_message(conversation_id):
         messages_file = BASE_DIR / 'data' / 'messages.jsonl'
         if not messages_file.exists():
             return None
-        
+
         last_msg = None
         with open(messages_file, 'r', encoding='utf-8') as f:
             for line in f:
@@ -14037,9 +14783,9 @@ def get_last_message(conversation_id):
                     msg = json.loads(line)
                     if msg['conversation_id'] == conversation_id:
                         last_msg = msg
-        
+
         return last_msg
-        
+
     except Exception as e:
         app.logger.exception('Error in get_last_message')
         return None
@@ -14050,7 +14796,7 @@ def get_conversation_messages(conversation_id, limit=100):
         messages_file = BASE_DIR / 'data' / 'messages.jsonl'
         if not messages_file.exists():
             return []
-        
+
         messages = []
         with open(messages_file, 'r', encoding='utf-8') as f:
             for line in f:
@@ -14058,13 +14804,13 @@ def get_conversation_messages(conversation_id, limit=100):
                     msg = json.loads(line)
                     if msg['conversation_id'] == conversation_id:
                         messages.append(msg)
-        
+
         # Sắp xếp theo thời gian
         messages.sort(key=lambda x: x['created_at'])
-        
+
         # Giới hạn số lượng
         return messages[-limit:]
-        
+
     except Exception as e:
         app.logger.exception('Error in get_conversation_messages')
         return []
@@ -14075,7 +14821,7 @@ def send_message(conversation_id, sender_id, content):
         messages_file = BASE_DIR / 'data' / 'messages.jsonl'
         conversations_file = BASE_DIR / 'data' / 'conversations.jsonl'
         messages_file.parent.mkdir(parents=True, exist_ok=True)
-        
+
         # Tạo message
         message = {
             'id': str(uuid4()),
@@ -14085,11 +14831,11 @@ def send_message(conversation_id, sender_id, content):
             'created_at': datetime.now().isoformat(),
             'read': False
         }
-        
+
         # Lưu message
         with open(messages_file, 'a', encoding='utf-8') as f:
             f.write(json.dumps(message, ensure_ascii=False) + '\n')
-        
+
         # Cập nhật conversation
         conversations = []
         if conversations_file.exists():
@@ -14105,14 +14851,14 @@ def send_message(conversation_id, sender_id, content):
                                 conv['unread_count'] = {}
                             conv['unread_count'][receiver_id] = conv['unread_count'].get(receiver_id, 0) + 1
                         conversations.append(conv)
-            
+
             # Ghi lại toàn bộ conversations
             with open(conversations_file, 'w', encoding='utf-8') as f:
                 for conv in conversations:
                     f.write(json.dumps(conv, ensure_ascii=False) + '\n')
-        
+
         return message
-        
+
     except Exception as e:
         app.logger.exception('Error in send_message')
         return None
@@ -14122,7 +14868,7 @@ def mark_messages_as_read(conversation_id, user_id):
     try:
         messages_file = BASE_DIR / 'data' / 'messages.jsonl'
         conversations_file = BASE_DIR / 'data' / 'conversations.jsonl'
-        
+
         # Cập nhật messages
         if messages_file.exists():
             messages = []
@@ -14133,11 +14879,11 @@ def mark_messages_as_read(conversation_id, user_id):
                         if msg['conversation_id'] == conversation_id and msg['sender_id'] != user_id:
                             msg['read'] = True
                         messages.append(msg)
-            
+
             with open(messages_file, 'w', encoding='utf-8') as f:
                 for msg in messages:
                     f.write(json.dumps(msg, ensure_ascii=False) + '\n')
-        
+
         # Reset unread count trong conversation
         if conversations_file.exists():
             conversations = []
@@ -14150,13 +14896,13 @@ def mark_messages_as_read(conversation_id, user_id):
                                 conv['unread_count'] = {}
                             conv['unread_count'][user_id] = 0
                         conversations.append(conv)
-            
+
             with open(conversations_file, 'w', encoding='utf-8') as f:
                 for conv in conversations:
                     f.write(json.dumps(conv, ensure_ascii=False) + '\n')
-        
+
         return True
-        
+
     except Exception as e:
         app.logger.exception('Error in mark_messages_as_read')
         return False
@@ -14167,7 +14913,7 @@ def get_all_users_for_chat():
         users = load_users()
         # Filter và format
         chat_users = []
-        
+
         # Thêm admin vào đầu danh sách
         chat_users.append({
             'id': 'admin',
@@ -14175,7 +14921,7 @@ def get_all_users_for_chat():
             'email': ADMIN_USERNAME,
             'is_admin': True
         })
-        
+
         for user in users:
             chat_users.append({
                 'id': user['id'],
@@ -14194,16 +14940,16 @@ def messenger():
     """Trang messenger chính."""
     user_id = session['user_id']
     conversations = get_user_conversations(user_id)
-    
+
     # Lấy danh sách users để bắt đầu chat mới
     all_users = get_all_users_for_chat()
     # Lọc bỏ user hiện tại
     other_users = [u for u in all_users if u['id'] != user_id]
-    
+
     # Tính tổng số tin nhắn chưa đọc
     total_unread = sum(conv.get('unread_count_user', 0) for conv in conversations)
-    
-    return render_template('messenger.html', 
+
+    return render_template('messenger.html',
                          conversations=conversations,
                          other_users=other_users,
                          total_unread=total_unread)
@@ -14221,7 +14967,7 @@ def api_get_conversations():
 def api_get_messages(conversation_id):
     """API lấy tin nhắn của conversation."""
     user_id = session['user_id']
-    
+
     # Kiểm tra user có thuộc conversation không
     conversations_file = BASE_DIR / 'data' / 'conversations.jsonl'
     if conversations_file.exists():
@@ -14237,17 +14983,17 @@ def api_get_messages(conversation_id):
                 return jsonify({'ok': False, 'error': 'Conversation not found'}), 404
     else:
         return jsonify({'ok': False, 'error': 'Conversation not found'}), 404
-    
+
     # Đánh dấu đã đọc
     mark_messages_as_read(conversation_id, user_id)
-    
+
     # Lấy tin nhắn
     messages = get_conversation_messages(conversation_id)
-    
+
     # Thêm thông tin sender
     for msg in messages:
         sender_id = msg['sender_id']
-        
+
         # Xử lý trường hợp admin
         if sender_id == 'admin':
             msg['sender_name'] = 'Quản trị viên'
@@ -14260,7 +15006,7 @@ def api_get_messages(conversation_id):
             else:
                 msg['sender_name'] = 'Unknown'
                 msg['sender_email'] = ''
-    
+
     return jsonify({'ok': True, 'messages': messages})
 
 @app.route('/api/messenger/send', methods=['POST'])
@@ -14270,30 +15016,30 @@ def api_send_message():
     try:
         user_id = session['user_id']
         data = request.get_json()
-        
+
         receiver_id = data.get('receiver_id')
         content = data.get('content', '').strip()
-        
+
         if not receiver_id or not content:
             return jsonify({'ok': False, 'error': 'Missing data'}), 400
-        
+
         # Xử lý trường hợp receiver là admin (không cần kiểm tra trong database)
         if receiver_id != 'admin':
             # Kiểm tra receiver có tồn tại
             receiver = get_user_by_id(receiver_id)
             if not receiver:
                 return jsonify({'ok': False, 'error': 'Receiver not found'}), 404
-        
+
         # Lấy hoặc tạo conversation
         conversation = get_conversation(user_id, receiver_id)
         if not conversation:
             return jsonify({'ok': False, 'error': 'Failed to create conversation'}), 500
-        
+
         # Gửi tin nhắn
         message = send_message(conversation['id'], user_id, content)
         if not message:
             return jsonify({'ok': False, 'error': 'Failed to send message'}), 500
-        
+
         # Thêm thông tin sender
         if user_id == 'admin':
             message['sender_name'] = 'Quản trị viên'
@@ -14306,13 +15052,13 @@ def api_send_message():
             else:
                 message['sender_name'] = 'Unknown'
                 message['sender_email'] = ''
-        
+
         return jsonify({
-            'ok': True, 
+            'ok': True,
             'message': message,
             'conversation_id': conversation['id']
         })
-        
+
     except Exception as e:
         app.logger.exception('Error in api_send_message')
         return jsonify({'ok': False, 'error': str(e)}), 500
@@ -14323,7 +15069,7 @@ def api_start_chat(user_id):
     """API bắt đầu chat với user."""
     try:
         current_user_id = session['user_id']
-        
+
         # Xử lý trường hợp chat với admin
         if user_id == 'admin':
             other_user = {
@@ -14336,12 +15082,12 @@ def api_start_chat(user_id):
             other_user = get_user_by_id(user_id)
             if not other_user:
                 return jsonify({'ok': False, 'error': 'User not found'}), 404
-        
+
         # Lấy hoặc tạo conversation
         conversation = get_conversation(current_user_id, user_id)
         if not conversation:
             return jsonify({'ok': False, 'error': 'Failed to create conversation'}), 500
-        
+
         return jsonify({
             'ok': True,
             'conversation_id': conversation['id'],
@@ -14352,7 +15098,7 @@ def api_start_chat(user_id):
                 'is_admin': user_id == 'admin'
             }
         })
-        
+
     except Exception as e:
         app.logger.exception('Error in api_start_chat')
         return jsonify({'ok': False, 'error': str(e)}), 500
@@ -14365,9 +15111,9 @@ def api_unread_count():
         user_id = session['user_id']
         conversations = get_user_conversations(user_id)
         total_unread = sum(conv.get('unread_count_user', 0) for conv in conversations)
-        
+
         return jsonify({'ok': True, 'unread_count': total_unread})
-        
+
     except Exception as e:
         app.logger.exception('Error in api_unread_count')
         return jsonify({'ok': False, 'error': str(e)}), 500
@@ -14378,7 +15124,7 @@ def api_contact_admin():
     """API để liên hệ nhanh với admin."""
     try:
         user_id = session['user_id']
-        
+
         # Admin trong hệ thống có user_id = 'admin' (không lưu trong users.jsonl)
         # Tạo admin virtual user
         admin_id = 'admin'
@@ -14388,22 +15134,22 @@ def api_contact_admin():
             'email': ADMIN_USERNAME,
             'is_admin': True
         }
-        
+
         # Kiểm tra không cho admin chat với chính mình
         if user_id == admin_id:
             return jsonify({'ok': False, 'error': 'Admin không thể chat với chính mình'}), 400
-        
+
         # Lấy hoặc tạo conversation với admin
         conversation = get_conversation(user_id, admin_id)
         if not conversation:
             return jsonify({'ok': False, 'error': 'Không thể tạo cuộc trò chuyện'}), 500
-        
+
         return jsonify({
             'ok': True,
             'conversation_id': conversation['id'],
             'admin': admin_info
         })
-        
+
     except Exception as e:
         app.logger.exception('Error in api_contact_admin')
         return jsonify({'ok': False, 'error': str(e)}), 500
@@ -14417,14 +15163,14 @@ def api_predict_crop_yield(crop_id):
     """Get yield prediction for a crop"""
     try:
         user_id = session.get('user_id')
-        
+
         # Get crop details
         estimate = get_yield_estimate(crop_id, user_id)
         if not estimate:
             return jsonify({'ok': False, 'error': 'Không tìm thấy mùa vụ'}), 404
-        
+
         prediction = estimate['prediction']
-        
+
         # Save prediction record
         prediction_record = {
             'id': f"pred_{crop_id}_{int(datetime.utcnow().timestamp())}",
@@ -14439,16 +15185,16 @@ def api_predict_crop_yield(crop_id):
                 'stage': estimate['current_stage']
             }
         }
-        
+
         save_yield_prediction(prediction_record)
-        
+
         return jsonify({
             'ok': True,
             'crop_id': crop_id,
             'prediction': prediction,
             'message': f"Dự đoán: {prediction['estimated_kg']:.0f}kg (khoảng: {prediction['min_kg']:.0f} - {prediction['max_kg']:.0f}kg)"
         })
-    
+
     except Exception as e:
         app.logger.error(f'Error predicting yield: {e}')
         return jsonify({'ok': False, 'error': str(e)}), 500
@@ -14459,16 +15205,16 @@ def api_get_yield_estimate(crop_id):
     """Get current yield estimate (without saving)"""
     try:
         user_id = session.get('user_id')
-        
+
         estimate = get_yield_estimate(crop_id, user_id)
         if not estimate:
             return jsonify({'ok': False, 'error': 'Không tìm thấy mùa vụ'}), 404
-        
+
         return jsonify({
             'ok': True,
             'estimate': estimate
         })
-    
+
     except Exception as e:
         app.logger.error(f'Error getting yield estimate: {e}')
         return jsonify({'ok': False, 'error': str(e)}), 500
@@ -14480,25 +15226,31 @@ def api_log_actual_yield(crop_id):
     try:
         user_id = session.get('user_id')
         data = request.get_json()
-        
+
         actual_yield = data.get('yield_kg')
         harvest_date = data.get('harvest_date', datetime.now().strftime('%Y-%m-%d'))
         notes = data.get('notes', '')
         quality = data.get('quality', 'normal')  # excellent, normal, poor
-        
+
         if not actual_yield:
             return jsonify({'ok': False, 'error': 'Thiếu thông tin năng suất'}), 400
-        
+
         try:
             actual_yield = float(actual_yield)
-        except:
+        except (TypeError, ValueError):
             return jsonify({'ok': False, 'error': 'Năng suất phải là số'}), 400
-        
+
+        if actual_yield <= 0:
+            return jsonify({'ok': False, 'error': 'Năng suất phải lớn hơn 0'}), 400
+
+        # Capture the pre-harvest estimate before changing the crop status.
+        get_estimate = get_yield_estimate(crop_id, user_id)
+
         # Update crop record
         crops_file = BASE_DIR / 'data' / 'crops.jsonl'
         updated_crops = []
         found = False
-        
+
         if crops_file.exists():
             with open(crops_file, 'r', encoding='utf-8') as f:
                 for line in f:
@@ -14511,7 +15263,7 @@ def api_log_actual_yield(crop_id):
                                 crop['status'] = 'harvested'
                                 crop['stage'] = 'completed'
                                 crop['updated_at'] = datetime.utcnow().isoformat()
-                                
+
                                 # Add harvest activity
                                 if crop.get('activities'):
                                     crop['activities'].append({
@@ -14519,25 +15271,24 @@ def api_log_actual_yield(crop_id):
                                         'activity': 'Thu hoạch',
                                         'note': f"Thu hoạch: {actual_yield}kg (chất lượng: {quality})"
                                     })
-                                
+
                                 found = True
-                            
+
                             updated_crops.append(crop)
                         except json.JSONDecodeError:
                             continue
-        
+
         if not found:
             return jsonify({'ok': False, 'error': 'Không tìm thấy mùa vụ'}), 404
-        
+
         # Write back
         with open(crops_file, 'w', encoding='utf-8') as f:
             for crop in updated_crops:
                 f.write(json.dumps(crop, ensure_ascii=False) + '\n')
-        
-        # Save yield record
-        get_estimate = get_yield_estimate(crop_id, user_id)
+
+        # Save yield record using the pre-harvest estimate.
         predicted_yield = get_estimate['prediction']['estimated_kg'] if get_estimate else 0
-        
+
         yield_record = {
             'id': f"yield_{crop_id}_{int(datetime.utcnow().timestamp())}",
             'user_id': user_id,
@@ -14550,20 +15301,20 @@ def api_log_actual_yield(crop_id):
             'notes': notes,
             'timestamp': datetime.utcnow().isoformat()
         }
-        
+
         yield_file = BASE_DIR / 'data' / 'yield_predictions.jsonl'
         with open(yield_file, 'a', encoding='utf-8') as f:
             f.write(json.dumps(yield_record, ensure_ascii=False) + '\n')
-        
+
         app.logger.info(f'Yield recorded for crop {crop_id}: {actual_yield}kg')
-        
+
         return jsonify({
             'ok': True,
             'message': f'Đã ghi lại năng suất: {actual_yield}kg',
             'accuracy_pct': yield_record['accuracy_pct'],
             'comparison': f"Dự đoán: {predicted_yield:.0f}kg, Thực tế: {actual_yield}kg"
         })
-    
+
     except Exception as e:
         app.logger.error(f'Error logging actual yield: {e}')
         return jsonify({'ok': False, 'error': str(e)}), 500
@@ -14574,10 +15325,10 @@ def api_yield_comparison():
     """Compare predicted vs actual yields"""
     try:
         user_id = session.get('user_id')
-        
+
         yield_file = BASE_DIR / 'data' / 'yield_predictions.jsonl'
         comparisons = []
-        
+
         if yield_file.exists():
             with open(yield_file, 'r', encoding='utf-8') as f:
                 for line in f:
@@ -14588,15 +15339,15 @@ def api_yield_comparison():
                                 comparisons.append(record)
                         except json.JSONDecodeError:
                             continue
-        
+
         # Calculate stats
         if comparisons:
             accuracies = [c['accuracy_pct'] for c in comparisons if c.get('accuracy_pct') is not None]
-            
+
             avg_accuracy = sum(accuracies) / len(accuracies) if accuracies else 0
             overestimate = sum(1 for c in comparisons if c.get('accuracy_pct', 0) < 0)
             underestimate = sum(1 for c in comparisons if c.get('accuracy_pct', 0) > 0)
-            
+
             stats = {
                 'total_harvests': len(comparisons),
                 'avg_accuracy_pct': round(avg_accuracy, 1),
@@ -14611,13 +15362,13 @@ def api_yield_comparison():
                 'overestimate_count': 0,
                 'underestimate_count': 0,
             }
-        
+
         return jsonify({
             'ok': True,
             'stats': stats,
             'comparisons': sorted(comparisons, key=lambda x: x['timestamp'], reverse=True)[:20]
         })
-    
+
     except Exception as e:
         app.logger.error(f'Error getting yield comparison: {e}')
         return jsonify({'ok': False, 'error': str(e)}), 500
@@ -14628,7 +15379,7 @@ def api_yield_comparison():
 def calculate_yield_prediction(crop):
     """
     Calculate estimated crop yield based on crop characteristics
-    
+
     Features:
     - Base yield by variety
     - Area multiplier
@@ -14647,40 +15398,40 @@ def calculate_yield_prediction(crop):
             'heirloom': 1.5,
             'plum': 2.0,
         }
-        
+
         # Get variety name and find base yield
         variety_lower = crop.get('variety', '').lower()
         base_yield_per_m2 = 2.0  # Default
-        
+
         for key, value in base_yields.items():
             if key in variety_lower:
                 base_yield_per_m2 = value
                 break
-        
+
         # Calculate area in m²
         area_str = crop.get('area', '0').replace('m²', '').replace(',', '').strip()
         try:
             area_m2 = float(area_str)
         except:
             area_m2 = 500  # Default
-        
+
         # Base yield = base_yield_per_m2 * area
         base_production = base_yield_per_m2 * area_m2
-        
+
         # Multipliers
         yield_multiplier = 1.0
-        
+
         # 1. Days to maturity factor (affects final yield timing accuracy)
         planting_date = crop.get('planting_date', '')
         expected_harvest = crop.get('expected_harvest', '')
-        
+
         if planting_date and expected_harvest:
             try:
                 from datetime import datetime
                 p_date = datetime.fromisoformat(planting_date)
                 h_date = datetime.fromisoformat(expected_harvest)
                 days_to_harvest = (h_date - p_date).days
-                
+
                 # Optimal days: 60-90 for most tomato varieties
                 if 60 <= days_to_harvest <= 120:
                     yield_multiplier *= 1.0  # Optimal
@@ -14690,7 +15441,7 @@ def calculate_yield_prediction(crop):
                     yield_multiplier *= 1.1  # More time = some improvement
             except:
                 pass
-        
+
         # 2. Care activities factor
         activities_count = len(crop.get('activities', []))
         # More care activities = better management
@@ -14698,7 +15449,7 @@ def calculate_yield_prediction(crop):
             yield_multiplier *= 1.15
         elif activities_count >= 3:
             yield_multiplier *= 1.08
-        
+
         # 3. Health status factor
         health_status = crop.get('health_status', 'healthy')
         if health_status == 'diseased':
@@ -14706,22 +15457,22 @@ def calculate_yield_prediction(crop):
         elif health_status == 'monitoring':
             yield_multiplier *= 0.85  # 15% potential loss
         # 'healthy' = 1.0x
-        
+
         # 4. Expense level factor (quality of inputs)
         expenses = crop.get('expenses', [])
         total_expense = sum(e.get('amount', 0) for e in expenses)
-        
+
         # Better budget = better inputs
         expense_per_m2 = total_expense / area_m2 if area_m2 > 0 else 0
         if expense_per_m2 >= 1000:
             yield_multiplier *= 1.2  # High investment in inputs
         elif expense_per_m2 >= 500:
             yield_multiplier *= 1.1  # Medium investment
-        
+
         # 5. Crop stage factor (for growing crops)
         stage = crop.get('stage', 'seedling')
         status = crop.get('status', 'planning')
-        
+
         if status == 'harvested':
             # Already harvested - use actual yield if available
             actual_yield = crop.get('yield_actual')
@@ -14738,13 +15489,13 @@ def calculate_yield_prediction(crop):
                 yield_multiplier *= 1.0
             elif stage == 'vegetative':
                 yield_multiplier *= 0.9  # Early stage
-        
+
         # Final prediction
         predicted_yield = base_production * yield_multiplier
-        
+
         # Add some randomness/confidence interval (±10%)
         confidence_range = predicted_yield * 0.1
-        
+
         return {
             'estimated_kg': round(predicted_yield, 0),
             'min_kg': round(predicted_yield - confidence_range, 0),
@@ -14760,7 +15511,7 @@ def calculate_yield_prediction(crop):
                 'expenses': total_expense,
             }
         }
-    
+
     except Exception as e:
         app.logger.error(f"Error calculating yield prediction: {e}")
         return {
@@ -14775,7 +15526,7 @@ def get_yield_estimate(crop_id, user_id):
     """Get current yield estimate for a crop"""
     try:
         crops_file = BASE_DIR / 'data' / 'crops.jsonl'
-        
+
         if crops_file.exists():
             with open(crops_file, 'r', encoding='utf-8') as f:
                 for line in f:
@@ -14796,9 +15547,9 @@ def get_yield_estimate(crop_id, user_id):
                                 }
                         except json.JSONDecodeError:
                             continue
-        
+
         return None
-    
+
     except Exception as e:
         app.logger.error(f"Error getting yield estimate: {e}")
         return None
@@ -14807,12 +15558,12 @@ def save_yield_prediction(prediction_data):
     """Save yield prediction to file"""
     try:
         yield_file = BASE_DIR / 'data' / 'yield_predictions.jsonl'
-        
+
         with open(yield_file, 'a', encoding='utf-8') as f:
             f.write(json.dumps(prediction_data, ensure_ascii=False) + '\n')
-        
+
         return prediction_data
-    
+
     except Exception as e:
         app.logger.error(f"Error saving yield prediction: {e}")
         return None
@@ -14825,10 +15576,10 @@ def calculate_yield_accuracy(predicted_kg, actual_kg):
     try:
         if actual_kg == 0 or predicted_kg == 0:
             return None
-        
+
         accuracy = ((actual_kg - predicted_kg) / predicted_kg) * 100
         return round(accuracy, 1)
-    
+
     except:
         return None
 
@@ -14855,7 +15606,7 @@ def preload():
     try:
         app.logger.info("=" * 60)
         app.logger.info("Starting application preload...")
-        
+
         # Load sample features cache
         app.logger.info("Loading sample features cache...")
         features = _load_sample_features_cache()
@@ -14868,14 +15619,14 @@ def preload():
             )
         else:
             app.logger.warning("No sample features found")
-        
+
         # Kiểm tra Gemini API
         app.logger.info("Checking Gemini API configuration...")
         if GEMINI_MODEL:
             app.logger.info("Gemini API configured successfully for chatbot")
         else:
             app.logger.warning("Gemini API key not found - chatbot will not work. Set GEMINI_API_KEY in .env file")
-        
+
         # Preload default model
         app.logger.info("Preloading default model (VGG19 + average_hsv)...")
         try:
@@ -14887,10 +15638,10 @@ def preload():
             )
         except Exception as e:
             app.logger.error("Failed to preload default model: %s", str(e))
-        
+
         app.logger.info("Application preload completed successfully")
         app.logger.info("=" * 60)
-        
+
     except Exception as e:
         app.logger.exception("Error during preload: %s", str(e))
         app.logger.warning("Application will continue despite preload errors")
@@ -14898,20 +15649,20 @@ def preload():
 if __name__ == "__main__":
     try:
         preload()
-        
+
         # HTTPS Configuration
         use_https = os.environ.get('USE_HTTPS', 'false').lower() == 'true'
         ssl_context = None
         protocol = 'http'
-        
+
         if use_https:
             # Kiểm tra xem có certificate files không
             cert_path = os.environ.get('SSL_CERT_PATH', 'certs/cert.pem')
             key_path = os.environ.get('SSL_KEY_PATH', 'certs/key.pem')
-            
+
             cert_file = BASE_DIR / cert_path
             key_file = BASE_DIR / key_path
-            
+
             if cert_file.exists() and key_file.exists():
                 ssl_context = (str(cert_file), str(key_file))
                 protocol = 'https'
@@ -14933,7 +15684,7 @@ if __name__ == "__main__":
                     app.logger.info("Falling back to HTTP mode")
                     use_https = False
                     ssl_context = None
-        
+
         # Auto-open browser after server starts (can be disabled via env var)
         auto_open = os.environ.get('AUTO_OPEN_BROWSER', 'true').lower() == 'true'
 
@@ -14954,10 +15705,10 @@ if __name__ == "__main__":
             Timer(1.5, open_browser).start()
             app.logger.info("Browser will open automatically in 1.5 seconds...")
             app.logger.info("(To disable: set AUTO_OPEN_BROWSER=false in .env)")
-        
+
         app.logger.info("Starting Flask development server...")
         app.logger.info(f"Server running at {protocol}://0.0.0.0:5000")
-        
+
         if use_https:
             app.logger.info("=" * 60)
             app.logger.info("[HTTPS] HTTPS MODE ENABLED")
@@ -14965,12 +15716,12 @@ if __name__ == "__main__":
             if ssl_context == 'adhoc':
                 app.logger.warning("[WARNING] Using self-signed certificate - browsers will show security warning")
                 app.logger.info("Click 'Advanced' -> 'Proceed to localhost' to continue")
-        
+
         # Khi chạy với VS Code debugger, không dùng Flask debug mode (gây conflict)
         # VS Code debugger sẽ tự động enable debugging
         debug_mode = os.environ.get('FLASK_DEBUG', '0') == '1'
         use_reloader = os.environ.get('WERKZEUG_RUN_MAIN') != 'true'  # Disable reloader trong debugger
-        
+
         app.run(host='0.0.0.0', port=5000, debug=debug_mode, use_reloader=False, ssl_context=ssl_context)
     except KeyboardInterrupt:
         app.logger.info("Server stopped by user")

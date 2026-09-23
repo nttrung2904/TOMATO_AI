@@ -703,7 +703,7 @@
 
         <div class="form-group">
           <label>Tiêu đề:</label>
-          <input type="text" id="taskTitle" required placeholder="VD: Tưới nước buổi sáng" 
+          <input type="text" id="taskTitle" required placeholder="VD: Tưới nước buổi sáng"
                  style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #ddd;">
         </div>
 
@@ -725,7 +725,7 @@
 
         <div class="form-group">
           <label>Ngày thực hiện:</label>
-          <input type="datetime-local" id="taskDueDate" required 
+          <input type="datetime-local" id="taskDueDate" required
                  style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #ddd;">
         </div>
 
@@ -752,7 +752,7 @@ async function loadDashboard() {
   try {
     const response = await fetch('/api/dashboard/farmer');
     const data = await response.json();
-    
+
     if (data.ok) {
       dashboardData = data.dashboard;
       renderDashboard();
@@ -777,21 +777,21 @@ async function loadDashboard() {
 function renderDashboard() {
   document.getElementById('loadingSpinner').style.display = 'none';
   document.getElementById('dashboardContent').style.display = 'block';
-  
+
   const overview = dashboardData.overview;
-  
+
   // Update stats
   document.getElementById('statTotalScans').textContent = overview.total_scans;
   document.getElementById('statHealthScore').textContent = overview.health_score + '%';
   document.getElementById('statStreak').textContent = overview.scan_streak;
   document.getElementById('statHarvested').textContent = overview.total_harvested;
   document.getElementById('statActivePlants').textContent = overview.active_plants;
-  
+
   // Update health score meter
   const healthFill = document.getElementById('healthScoreFill');
   healthFill.style.width = overview.health_score + '%';
   document.getElementById('healthScoreText').textContent = overview.health_score + '%';
-  
+
   if (overview.health_score >= 70) {
     healthFill.className = 'health-score-fill';
   } else if (overview.health_score >= 40) {
@@ -799,16 +799,16 @@ function renderDashboard() {
   } else {
     healthFill.className = 'health-score-fill low';
   }
-  
+
   // Render charts
   renderScanTimelineChart();
   renderDiseaseDistributionChart();
   renderModelUsageChart();
   renderSeverityChart();
-  
+
   // Render recent activities
   renderRecentActivities();
-  
+
   // Load care calendar
   loadCareCalendar();
 }
@@ -817,9 +817,9 @@ function renderDashboard() {
 function renderScanTimelineChart() {
   const ctx = document.getElementById('scanTimelineChart');
   if (charts.timeline) charts.timeline.destroy();
-  
+
   const timeline = dashboardData.scan_timeline;
-  
+
   charts.timeline = new Chart(ctx, {
     type: 'line',
     data: {
@@ -876,9 +876,9 @@ function renderScanTimelineChart() {
 function renderDiseaseDistributionChart() {
   const ctx = document.getElementById('diseaseDistributionChart');
   if (charts.disease) charts.disease.destroy();
-  
+
   const distribution = dashboardData.disease_distribution;
-  
+
   charts.disease = new Chart(ctx, {
     type: 'bar',
     data: {
@@ -916,9 +916,9 @@ function renderDiseaseDistributionChart() {
 function renderModelUsageChart() {
   const ctx = document.getElementById('modelUsageChart');
   if (charts.model) charts.model.destroy();
-  
+
   const models = dashboardData.model_stats;
-  
+
   charts.model = new Chart(ctx, {
     type: 'doughnut',
     data: {
@@ -946,9 +946,9 @@ function renderModelUsageChart() {
 function renderSeverityChart() {
   const ctx = document.getElementById('severityChart');
   if (charts.severity) charts.severity.destroy();
-  
+
   const severity = dashboardData.severity_distribution;
-  
+
   charts.severity = new Chart(ctx, {
     type: 'pie',
     data: {
@@ -969,12 +969,12 @@ function renderSeverityChart() {
 function renderRecentActivities() {
   const tbody = document.getElementById('recentActivitiesBody');
   const activities = dashboardData.recent_activities;
-  
+
   if (activities.length === 0) {
     tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 40px;">Chưa có hoạt động nào</td></tr>';
     return;
   }
-  
+
   tbody.innerHTML = activities.map(act => {
     const diseaseClass = act.disease === 'Healthy' ? 'healthy' : 'diseased';
     const severityColors = {
@@ -983,7 +983,7 @@ function renderRecentActivities() {
       'Moderate': '#f59e0b',
       'Severe': '#ef4444'
     };
-    
+
     return `
       <tr>
         <td>${new Date(act.timestamp).toLocaleString('vi-VN')}</td>
@@ -1005,7 +1005,7 @@ async function loadCareCalendar() {
   try {
     const response = await fetch('/api/care/schedule');
     const data = await response.json();
-    
+
     if (data.ok) {
       renderCareCalendar(data.upcoming);
     }
@@ -1017,20 +1017,20 @@ async function loadCareCalendar() {
 // Render care calendar
 function renderCareCalendar(tasks) {
   const calendar = document.getElementById('careCalendar');
-  
+
   if (tasks.length === 0) {
     calendar.innerHTML = '<p style="text-align: center; color: #6b7280; padding: 20px;">Chưa có lịch chăm sóc nào. Hãy thêm lịch để nhận nhắc nhở!</p>';
     return;
   }
-  
+
   calendar.innerHTML = tasks.map(task => {
     const overdueClass = task.overdue ? 'overdue' : '';
-    const dueText = task.overdue 
-      ? `❗ Quá hạn ${Math.abs(task.days_until)} ngày` 
-      : task.days_until === 0 
-        ? '⏰ Hôm nay' 
+    const dueText = task.overdue
+      ? `❗ Quá hạn ${Math.abs(task.days_until)} ngày`
+      : task.days_until === 0
+        ? '⏰ Hôm nay'
         : `📅 Còn ${task.days_until} ngày`;
-    
+
     const typeIcons = {
       'water': '💧',
       'fertilize': '🌱',
@@ -1038,7 +1038,7 @@ function renderCareCalendar(tasks) {
       'prune': '✂️',
       'other': '📝'
     };
-    
+
     return `
       <div class="care-task ${overdueClass}">
         <div class="care-task-info">
@@ -1050,9 +1050,34 @@ function renderCareCalendar(tasks) {
         <div class="care-task-due ${overdueClass ? 'overdue' : ''}">
           ${dueText}
         </div>
+        <button class="btn btn-sm btn-primary" onclick="completeCareTask('${task.id}')" style="margin-left:8px;">
+          ✅ Hoàn thành
+        </button>
       </div>
     `;
   }).join('');
+}
+
+async function completeCareTask(scheduleId) {
+  try {
+    const response = await fetch('/api/care/schedule', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({id: scheduleId, action: 'complete'})
+    });
+    const data = await response.json();
+    if (!data.ok) {
+      alert('❌ Lỗi: ' + (data.error || 'Không thể hoàn thành công việc'));
+      return;
+    }
+    alert(data.schedule.frequency === 'once'
+      ? '✅ Đã hoàn thành công việc!'
+      : '✅ Đã hoàn thành. Lịch tiếp theo đã được tạo!');
+    loadCareCalendar();
+  } catch (error) {
+    console.error('Complete care task error:', error);
+    alert('❌ Có lỗi xảy ra');
+  }
 }
 
 // Add care task
@@ -1073,7 +1098,7 @@ function closeCareModal() {
 // Submit care task
 async function submitCareTask(e) {
   e.preventDefault();
-  
+
   const task = {
     title: document.getElementById('taskTitle').value,
     description: document.getElementById('taskDesc').value,
@@ -1081,16 +1106,16 @@ async function submitCareTask(e) {
     frequency: document.getElementById('taskFrequency').value,
     next_due: new Date(document.getElementById('taskDueDate').value).toISOString()
   };
-  
+
   try {
     const response = await fetch('/api/care/schedule', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify(task)
     });
-    
+
     const data = await response.json();
-    
+
     if (data.ok) {
       alert('✅ Đã thêm lịch chăm sóc!');
       closeCareModal();
