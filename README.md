@@ -59,7 +59,7 @@ copy .env.example .env
 ### 6. Build sample features
 
 ```bash
-python build_sample_features.py
+python tomato/build_sample_features.py
 ```
 
 ### 7. Run application
@@ -79,7 +79,7 @@ web_tomato/
 ├── requirements.txt            # Python dependencies
 ├── .env.example               # Environment variables template
 ├── data/                      # Datasets
-│   ├── users.jsonl, orders.jsonl, products.jsonl
+│   ├── users.jsonl, commerce.sqlite3
 │   ├── crops.jsonl, care_schedules.jsonl
 │   └── reviews.jsonl, product_questions.jsonl
 ├── model/                     # Pre-trained models
@@ -113,6 +113,7 @@ web_tomato/
 - `POST /api/order/submit` - Submit order
 - `POST /api/payment/create` - Create payment transaction
 - `GET /payment/vnpay/callback` - VNPay callback
+- `GET /payment/vnpay/ipn` - Nhận kết quả giao dịch từ máy chủ VNPay
 - `GET /payment/momo/callback` - MoMo callback
 - `POST /payment/momo/ipn` - MoMo IPN
 
@@ -138,6 +139,12 @@ Environment variables (xem `.env.example`):
 - `MAX_LOADED_MODELS` - Số model tối đa trong cache
 - `MIN_MODEL_CONF` - Threshold confidence
 - `LOG_LEVEL` - Logging level
+
+### Nhãn mô hình và tác vụ nền
+
+- Đặt file `<tên model>.labels.json` cạnh từng tệp `.keras` hoặc `.h5`. Dùng danh sách nhãn theo thứ tự đầu ra của mô hình, hoặc ánh xạ tên lớp sang chỉ số bắt đầu từ 0. Các kết quả dùng danh sách dự phòng được đánh dấu là nhãn tạm. Đặt `REQUIRE_MODEL_LABELS=True` để yêu cầu file nhãn khi triển khai.
+- Lịch chăm sóc nhận thời điểm ISO 8601, lưu dưới dạng UTC và dùng giờ Việt Nam cho ngày nhắc. Chạy `flask --app tomato/app.py send-care-reminders` từ tác vụ định kỳ của máy chủ để tạo thông báo khi trình duyệt đang đóng.
+- Chạy `flask --app tomato/app.py expire-checkouts` định kỳ để giải phóng hàng của đơn online đã hết hạn và đủ điều kiện hủy. Giao dịch đã khởi tạo mà chưa có kết quả cuối sẽ được đánh dấu để đối soát.
 
 ## Troubleshooting
 
@@ -183,7 +190,7 @@ Hệ thống sử dụng **bộ lọc thông minh** để phát hiện ảnh "kh
 ┌─────────────────────────────────────────────┐
 │ MODEL PREDICTION                            │
 │ Chọn 1 trong 8 models + 5 pipelines        │
-│ Output: 4 classes (3 bệnh + healthy)        │
+│ Output: 10 classes (9 nhóm bệnh hoặc sâu hại, 1 nhóm lá khỏe)        │
 └─────────────────────────────────────────────┘
 ```
 

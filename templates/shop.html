@@ -453,6 +453,11 @@
     object-fit: cover;
     background: #f5f5f5;
   }
+
+  .product-image-illustration {
+    height: auto;
+    aspect-ratio: 3 / 2;
+  }
   
   .product-info {
     padding: 20px;
@@ -1312,13 +1317,15 @@ function renderProducts(category = activeCategory) {
     ` : '';
     
     const imageUrl = getImageUrl(product.image);
+    const isIllustration = product.image.startsWith('images/products/illustration-');
     
     return `
       <div class="product-card" data-category="${product.category}">
         <img src="${imageUrl}" 
              alt="${product.name}" 
-             class="product-image" 
-             onerror="this.src='/static/images/tomato.jpg'"
+             class="product-image${isIllustration ? ' product-image-illustration' : ''}"
+             loading="lazy"
+             onerror="this.onerror=null;this.src='/static/images/tomato.jpg'"
              onclick="viewProduct(${product.id})"
              style="cursor: pointer;">
         <div class="product-info">

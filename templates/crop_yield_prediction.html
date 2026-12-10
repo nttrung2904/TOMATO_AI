@@ -397,14 +397,12 @@
 
         <div id="prediction-result" style="display: none;">
           <div class="prediction-box">
-            <div class="pred-label">Dự đoán năng suất</div>
+            <div class="pred-label" id="pred-label">Ước tính năng suất</div>
             <div class="pred-value" id="pred-value">0</div>
             <div class="pred-label">kg</div>
             
-            <div class="pred-range">
-              <strong>Khoảng:</strong> <span id="pred-range">0 - 0</span> kg
-              <br>
-              <strong>Độ tin cậy:</strong> <span id="pred-confidence">0</span>%
+            <div class="pred-range" id="pred-range-box">
+              <strong>Khoảng tham khảo</strong> <span id="pred-range">0 - 0</span> kg
             </div>
           </div>
 
@@ -421,7 +419,7 @@
             </div>
           </div>
 
-          <button class="btn btn-orange" onclick="getPrediction()" style="width: 100%; justify-content: center;">
+          <button class="btn btn-orange" id="save-prediction" onclick="getPrediction(true)" style="width: 100%; justify-content: center;">
             ⚡ Cập nhật dự đoán
           </button>
         </div>
@@ -478,7 +476,7 @@
             <th>Mùa vụ</th>
             <th>Dự đoán (kg)</th>
             <th>Thực tế (kg)</th>
-            <th>Độ chính xác</th>
+            <th>Sai lệch</th>
             <th>Ngày thu hoạch</th>
             <th>Chất lượng</th>
           </tr>
@@ -508,7 +506,7 @@
             <div class="stat-value" id="total-harvests">0</div>
           </div>
           <div class="stat-item">
-            <div class="stat-label">Độ chính xác trung bình</div>
+            <div class="stat-label">Sai số tuyệt đối trung bình</div>
             <div class="stat-value" id="avg-accuracy">0%</div>
           </div>
           <div class="stat-item">
@@ -599,6 +597,7 @@
     const cropId = document.getElementById('crop-select').value;
     
     if (!cropId) {
+      currentCrop = null;
       document.getElementById('crop-details-box').style.display = 'none';
       document.getElementById('prediction-empty').style.display = 'block';
       document.getElementById('prediction-result').style.display = 'none';
@@ -627,36 +626,44 @@
     }
   }
 
-  async function getPrediction() {
+  async function getPrediction(save = false) {
     if (!currentCrop) return;
+    const cropId = currentCrop.id;
 
     document.getElementById('prediction-loading').style.display = 'block';
     document.getElementById('prediction-result').style.display = 'none';
 
     try {
-      const response = await fetch(`/api/crops/${currentCrop.id}/yield-estimate`);
+      const endpoint = '/api/crops/' + encodeURIComponent(cropId) + (save ? '/predict-yield' : '/yield-estimate');
+      const response = await fetch(endpoint, { method: save ? 'POST' : 'GET' });
       const data = await response.json();
-      
+      if (currentCrop?.id !== cropId) return;
+
       if (data.ok) {
-        const estimate = data.estimate;
+        const estimate = data.estimate || { prediction: data.prediction, target_yield: currentCrop.yield_target };
         const pred = estimate.prediction;
-        
-        // Display prediction
-        document.getElementById('pred-value').textContent = Math.round(pred.estimated_kg);
-        document.getElementById('pred-range').textContent = `${Math.round(pred.min_kg)} - ${Math.round(pred.max_kg)}`;
-        document.getElementById('pred-confidence').textContent = pred.confidence_pct;
+        document.getElementById('pred-label').textContent = pred.is_actual ? 'Sản lượng thực tế' : 'Ước tính năng suất';
+        document.getElementById('pred-value').textContent = Number(pred.estimated_kg).toLocaleString('vi-VN');
+        document.getElementById('pred-range-box').hidden = Boolean(pred.is_actual);
+        document.getElementById('save-prediction').hidden = Boolean(pred.is_actual);
+        document.getElementById('pred-range').textContent = [Math.round(pred.min_kg), Math.round(pred.max_kg)].join(' - ');
         
         // Target yield comparison
         const targetYield = estimate.target_yield ? parseFloat(estimate.target_yield) : 0;
         document.getElementById('target-yield').textContent = Math.round(targetYield) || '0';
         
+        const varianceOutput = document.getElementById('variance-pct');
+        const varianceLabel = document.getElementById('variance-text');
+        varianceOutput.textContent = '—';
+        varianceOutput.className = 'stat-value';
+        varianceLabel.textContent = '';
         if (targetYield > 0) {
-          const variance = ((pred.estimated_kg - targetYield) / targetYield * 100);
-          document.getElementById('variance-pct').textContent = Math.round(variance) + '%';
-          document.getElementById('variance-text').textContent = variance >= 0 ? 'vượt chỉ tiêu' : 'dưới chỉ tiêu';
-          document.getElementById('variance-pct').className = variance >= 0 ? 'accuracy-good' : 'accuracy-poor';
+          const variance = (pred.estimated_kg - targetYield) / targetYield * 100;
+          varianceOutput.textContent = Math.round(variance) + '%';
+          varianceLabel.textContent = variance >= 0 ? 'đạt hoặc vượt chỉ tiêu' : 'dưới chỉ tiêu';
+          varianceOutput.classList.add(variance >= 0 ? 'accuracy-good' : 'accuracy-poor');
         }
-        
+
         document.getElementById('prediction-loading').style.display = 'none';
         document.getElementById('prediction-result').style.display = 'block';
       } else {
@@ -664,7 +671,9 @@
       }
     } catch (error) {
       console.error('Error getting prediction:', error);
-      showAlert('Lỗi kết nối', 'error');
+      if (currentCrop?.id === cropId) showAlert('Lỗi kết nối', 'error');
+    } finally {
+      if (currentCrop?.id === cropId) document.getElementById('prediction-loading').style.display = 'none';
     }
   }
 
@@ -704,7 +713,7 @@
         
         // Reload crops and show updated prediction
         await loadCrops();
-        loadCropDetails();
+        await Promise.all([loadPredictionHistory(), loadAnalytics()]);
       } else {
         showAlert(data.error || 'Lỗi lưu năng suất', 'error');
       }
@@ -726,15 +735,17 @@
         data.comparisons.forEach(comp => {
           const row = document.createElement('tr');
           const accuracy = comp.accuracy_pct;
-          const accuracyClass = accuracy >= 0 ? 'accuracy-good' : 'accuracy-poor';
+          const accuracyClass = Math.abs(accuracy) <= 10 ? 'accuracy-good' : 'accuracy-poor';
+          const predicted = comp.predicted_kg == null ? '—' : Math.round(comp.predicted_kg) + ' kg';
+          const delta = accuracy == null ? '—' : (accuracy > 0 ? '+' : '') + accuracy + '%';
           
           row.innerHTML = `
-            <td>${comp.crop_id}</td>
-            <td>${Math.round(comp.predicted_kg)}kg</td>
+            <td>${escapeHtml(comp.crop_id)}</td>
+            <td>${predicted}</td>
             <td>${Math.round(comp.actual_kg)}kg</td>
-            <td class="${accuracyClass}">${accuracy >= 0 ? '+' : ''}${accuracy}%</td>
-            <td>${comp.harvest_date}</td>
-            <td>${comp.quality}</td>
+            <td class="${accuracyClass}">${delta}</td>
+            <td>${escapeHtml(comp.harvest_date)}</td>
+            <td>${escapeHtml(comp.quality)}</td>
           `;
           tbody.appendChild(row);
         });
@@ -757,7 +768,7 @@
           document.getElementById('analytics-content').style.display = 'block';
           
           document.getElementById('total-harvests').textContent = stats.total_harvests;
-          document.getElementById('avg-accuracy').textContent = stats.avg_accuracy_pct + '%';
+          document.getElementById('avg-accuracy').textContent = stats.mean_absolute_error_pct == null ? '—' : stats.mean_absolute_error_pct + '%';
           document.getElementById('underestimate-count').textContent = stats.underestimate_count;
           document.getElementById('overestimate-count').textContent = stats.overestimate_count;
         }

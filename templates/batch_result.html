@@ -4,6 +4,9 @@
 
 <div class="card" style="margin-bottom:24px;">
     <h2 style="margin:0 0 12px 0;color:var(--tomato-700);">📊 Kết quả dự đoán hàng loạt</h2>
+    {% if results|selectattr('labels_verified', 'equalto', false)|list %}
+      <p role="status">Mô hình đang dùng nhãn tạm. Tên bệnh cần được xác minh.</p>
+    {% endif %}
     <div style="display:flex;gap:16px;padding:12px;background:#f5f5f5;border-radius:8px;">
         <div style="flex:1;">
             <div style="font-size:0.9rem;color:#666;margin-bottom:4px;">Model sử dụng</div>

@@ -762,19 +762,19 @@ function displayCrops(crops) {
     }[crop.health_status] || crop.health_status;
     
     return `
-      <div class="crop-card status-${crop.status}">
+      <div class="crop-card status-${escapeHtml(crop.status)}">
         <div class="crop-card-header">
           <div>
-            <div class="crop-title">${crop.crop_name}</div>
-            <div class="crop-variety">${crop.variety}</div>
+            <div class="crop-title">${escapeHtml(crop.crop_name)}</div>
+            <div class="crop-variety">${escapeHtml(crop.variety)}</div>
           </div>
-          <span class="status-badge ${crop.status}">${statusText}</span>
+          <span class="status-badge ${escapeHtml(crop.status)}">${escapeHtml(statusText)}</span>
         </div>
         
         <div class="crop-info">
           <div class="info-row">
             <span class="info-label">📏 Diện tích:</span>
-            <span class="info-value">${crop.area}</span>
+            <span class="info-value">${escapeHtml(crop.area)}</span>
           </div>
           <div class="info-row">
             <span class="info-label">📅 Ngày trồng:</span>
@@ -787,14 +787,14 @@ function displayCrops(crops) {
           ${crop.location ? `
           <div class="info-row">
             <span class="info-label">📍 Vị trí:</span>
-            <span class="info-value">${crop.location}</span>
+            <span class="info-value">${escapeHtml(crop.location)}</span>
           </div>
           ` : ''}
           <div class="info-row">
             <span class="info-label">💚 Tình trạng:</span>
             <span class="health-status">
-              <span class="health-dot ${crop.health_status}"></span>
-              <span class="info-value">${healthText}</span>
+              <span class="health-dot ${escapeHtml(crop.health_status)}"></span>
+              <span class="info-value">${escapeHtml(healthText)}</span>
             </span>
           </div>
         </div>
@@ -806,7 +806,7 @@ function displayCrops(crops) {
           <button class="btn btn-secondary btn-small" onclick="editCrop('${crop.id}')">
             ✏️ Sửa
           </button>
-          <button class="btn btn-danger btn-small" onclick="deleteCrop('${crop.id}', '${crop.crop_name}')">
+          <button class="btn btn-danger btn-small" onclick="deleteCrop('${crop.id}', '${escapeHtml(crop.crop_name)}')">
             🗑️
           </button>
         </div>
@@ -917,20 +917,20 @@ async function viewCropDetail(cropId) {
         <div class="crop-info">
           <div class="info-row">
             <span class="info-label">Tên cà chua:</span>
-            <span class="info-value">${crop.crop_name}</span>
+            <span class="info-value">${escapeHtml(crop.crop_name)}</span>
           </div>
           <div class="info-row">
             <span class="info-label">Giống:</span>
-            <span class="info-value">${crop.variety}</span>
+            <span class="info-value">${escapeHtml(crop.variety)}</span>
           </div>
           <div class="info-row">
             <span class="info-label">Diện tích:</span>
-            <span class="info-value">${crop.area}</span>
+            <span class="info-value">${escapeHtml(crop.area)}</span>
           </div>
           ${crop.location ? `
           <div class="info-row">
             <span class="info-label">Vị trí:</span>
-            <span class="info-value">${crop.location}</span>
+            <span class="info-value">${escapeHtml(crop.location)}</span>
           </div>
           ` : ''}
           <div class="info-row">
@@ -962,7 +962,7 @@ async function viewCropDetail(cropId) {
           ${crop.notes ? `
           <div class="info-row">
             <span class="info-label">Ghi chú:</span>
-            <span class="info-value">${crop.notes}</span>
+            <span class="info-value">${escapeHtml(crop.notes)}</span>
           </div>
           ` : ''}
         </div>
@@ -973,8 +973,8 @@ async function viewCropDetail(cropId) {
             ${crop.activities.length > 0 ? crop.activities.map(act => `
               <div class="activity-item">
                 <div class="activity-date">📅 ${new Date(act.date).toLocaleDateString('vi-VN')}</div>
-                <div class="activity-text">${act.activity}</div>
-                ${act.note ? `<div class="activity-note">${act.note}</div>` : ''}
+                <div class="activity-text">${escapeHtml(act.activity)}</div>
+                ${act.note ? `<div class="activity-note">${escapeHtml(act.note)}</div>` : ''}
               </div>
             `).join('') : '<p style="color: #6b7280;">Chưa có hoạt động nào</p>'}
           </div>
@@ -988,8 +988,8 @@ async function viewCropDetail(cropId) {
                 <div style="display: flex; justify-content: space-between; align-items: center;">
                   <div>
                     <div class="expense-date">📅 ${new Date(exp.date).toLocaleDateString('vi-VN')}</div>
-                    <div class="expense-text">${exp.type}</div>
-                    ${exp.note ? `<div class="expense-note">${exp.note}</div>` : ''}
+                    <div class="expense-text">${escapeHtml(exp.type)}</div>
+                    ${exp.note ? `<div class="expense-note">${escapeHtml(exp.note)}</div>` : ''}
                   </div>
                   <div class="expense-amount">${exp.amount.toLocaleString('vi-VN')}đ</div>
                 </div>
@@ -1008,7 +1008,7 @@ async function viewCropDetail(cropId) {
           <h3 class="section-title">📅 Lịch công việc mùa vụ</h3>
           <form onsubmit="addReminderForCurrentCrop(event)" style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr auto; gap: 8px; margin-bottom: 12px;">
             <input id="reminderTitle" type="text" placeholder="Tên công việc" required>
-            <input id="reminderDate" type="date" required>
+            <input id="reminderDate" type="datetime-local" required>
             <select id="reminderType">
               <option value="water">Tưới</option>
               <option value="fertilize">Bón phân</option>
@@ -1097,9 +1097,9 @@ async function loadCropDashboard(cropId) {
     const remindersHtml = (data.reminders || []).length > 0
       ? data.reminders.map(item => `
           <div class="activity-item">
-            <div class="activity-date">📅 ${new Date(item.next_due).toLocaleDateString('vi-VN')} • ${item.frequency}</div>
-            <div class="activity-text">${item.title}</div>
-            ${item.description ? `<div class="activity-note">${item.description}</div>` : ''}
+            <div class="activity-date">📅 ${new Date(item.next_due).toLocaleString('vi-VN')} • ${escapeHtml(item.frequency)}</div>
+            <div class="activity-text">${escapeHtml(item.title)}</div>
+            ${item.description ? `<div class="activity-note">${escapeHtml(item.description)}</div>` : ''}
           </div>
         `).join('')
       : '<p style="color: #6b7280;">Chưa có lịch nhắc việc cho mùa vụ này</p>';
@@ -1108,11 +1108,11 @@ async function loadCropDashboard(cropId) {
     let riskHtml = 'Không lấy được dữ liệu rủi ro thời tiết';
     if (risk) {
       const riskColor = risk.risk_level === 'high' ? '#ef4444' : (risk.risk_level === 'medium' ? '#f59e0b' : '#10b981');
-      const recommendations = (risk.recommendations || []).slice(0, 5).map(r => `<li>${r}</li>`).join('');
+      const recommendations = (risk.recommendations || []).slice(0, 5).map(r => `<li>${escapeHtml(r)}</li>`).join('');
       riskHtml = `
         <div style="border-left: 4px solid ${riskColor}; padding-left: 12px;">
           <div style="font-weight: 700; color: ${riskColor};">Mức rủi ro: ${risk.risk_text} (điểm ${risk.risk_score})</div>
-          <div style="margin-top: 6px;">Giai đoạn: ${risk.stage || 'N/A'}</div>
+          <div style="margin-top: 6px;">Giai đoạn: ${escapeHtml(risk.stage || 'N/A')}</div>
           <ul style="margin: 8px 0 0 18px;">${recommendations}</ul>
         </div>
       `;
@@ -1121,8 +1121,8 @@ async function loadCropDashboard(cropId) {
     const weeklyHtml = (data.weekly_plan || []).length > 0
       ? data.weekly_plan.map(item => `
           <div class="activity-item">
-            <div class="activity-date">📅 ${new Date(item.next_due).toLocaleDateString('vi-VN')} • ${item.priority || 'normal'}</div>
-            <div class="activity-text">${item.title}</div>
+            <div class="activity-date">📅 ${new Date(item.next_due).toLocaleString('vi-VN')} • ${escapeHtml(item.priority || 'normal')}</div>
+            <div class="activity-text">${escapeHtml(item.title)}</div>
           </div>
         `).join('')
       : '<p style="color: #6b7280;">Chưa có kế hoạch tuần</p>';
@@ -1158,7 +1158,7 @@ async function addReminderForCurrentCrop(event) {
   try {
     const payload = {
       title: document.getElementById('reminderTitle').value,
-      next_due: document.getElementById('reminderDate').value,
+      next_due: new Date(document.getElementById('reminderDate').value).toISOString(),
       task_type: document.getElementById('reminderType').value,
       frequency: document.getElementById('reminderFrequency').value
     };

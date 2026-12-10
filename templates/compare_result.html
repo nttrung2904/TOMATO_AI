@@ -4,6 +4,9 @@
 
 <div class="card" style="margin-bottom:24px;">
     <h2 style="margin:0 0 12px 0;color:var(--tomato-700);">📊 Kết quả so sánh Models & Pipelines</h2>
+    {% if results|selectattr('labels_verified', 'equalto', false)|list %}
+      <p role="status">Một số kết quả dùng nhãn tạm. Hãy đối chiếu file nhãn huấn luyện trước khi so sánh tên bệnh.</p>
+    {% endif %}
     <div style="display:flex;gap:20px;align-items:center;">
         <div style="flex:1;">
             <div style="display:flex;gap:16px;">

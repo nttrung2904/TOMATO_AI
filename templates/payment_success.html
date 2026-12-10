@@ -1,22 +1,28 @@
 {% extends "base.html" %}
 
-{% block title %}Thanh toán thành công | Tomato AI{% endblock %}
+{% block title %}{{ 'Đang xác nhận thanh toán' if pending else 'Thanh toán thành công' }} | Tomato AI{% endblock %}
 
 {% block content %}
 <section class="payment-shell payment-success-shell">
   <div class="payment-backdrop"></div>
 
   <article class="payment-card">
+    {% if not pending %}
     <div class="status-icon status-success" aria-hidden="true">
       <svg viewBox="0 0 52 52">
         <path d="M14 27l8 8L38 20"/>
       </svg>
     </div>
+    {% endif %}
 
-    <p class="status-kicker">Thanh toán xác nhận</p>
-    <h1 class="status-title">Giao dịch thành công</h1>
+    <p class="status-kicker">Thanh toán</p>
+    <h1 class="status-title">{{ 'Đang xác nhận giao dịch' if pending else 'Giao dịch thành công' }}</h1>
     <p class="status-subtitle">
-      Cảm ơn bạn đã mua sắm tại Tomato AI. Đơn hàng đã vào hệ thống và đang được xử lý.
+      {% if pending %}
+        Cổng thanh toán đang gửi kết quả. Bạn có thể cập nhật trạng thái sau ít phút.
+      {% else %}
+        Đơn hàng đã được thanh toán và đang được xử lý.
+      {% endif %}
     </p>
 
     <section class="detail-card">
@@ -42,18 +48,19 @@
 
       <div class="detail-row">
         <span>📅 Thời gian</span>
-        <strong>{{ datetime.datetime.now().strftime('%d/%m/%Y %H:%M') }}</strong>
+        <strong>{{ formatted_time }}</strong>
       </div>
     </section>
 
     <div class="action-row">
-      <a href="{{ url_for('index') }}" class="action-btn action-primary">Về trang chủ</a>
+      {% if pending %}
+      <a href="{{ request.full_path }}" class="action-btn action-primary">Cập nhật trạng thái</a>
+      {% else %}
+      <a href="{{ url_for('order_tracking_page', order_id=order_id) }}" class="action-btn action-primary">Theo dõi đơn hàng</a>
+      {% endif %}
       <a href="{{ url_for('shop') }}" class="action-btn action-ghost">Tiếp tục mua sắm</a>
     </div>
 
-    <p class="note-text">Email xác nhận đã được gửi đến hộp thư của bạn. Nếu cần hỗ trợ, vui lòng liên hệ support@tomatoai.com.</p>
-
-    <div class="redirect-pill">Tự động quay về trang chủ sau 10 giây</div>
   </article>
 </section>
 
@@ -234,24 +241,6 @@
     background: #f0faf4;
   }
 
-  .note-text {
-    margin: 16px 0 0;
-    font-size: 0.9rem;
-    color: #667f73;
-    line-height: 1.65;
-  }
-
-  .redirect-pill {
-    margin: 16px auto 0;
-    display: inline-flex;
-    padding: 7px 12px;
-    border-radius: 999px;
-    background: #ebf6ee;
-    color: #2f8f5b;
-    font-size: 0.82rem;
-    font-weight: 600;
-  }
-
   @keyframes draw-path {
     to { stroke-dashoffset: 0; }
   }
@@ -281,8 +270,7 @@
     box-shadow: 0 18px 38px rgba(0, 0, 0, 0.35);
   }
 
-  [data-theme="dark"] .status-kicker,
-  [data-theme="dark"] .redirect-pill {
+  [data-theme="dark"] .status-kicker {
     color: #80dfac;
   }
 
@@ -293,8 +281,7 @@
   }
 
   [data-theme="dark"] .status-subtitle,
-  [data-theme="dark"] .detail-row,
-  [data-theme="dark"] .note-text {
+  [data-theme="dark"] .detail-row {
     color: #abc5b7;
   }
 
@@ -315,10 +302,6 @@
 
   [data-theme="dark"] .action-ghost:hover {
     background: #1b2c24;
-  }
-
-  [data-theme="dark"] .redirect-pill {
-    background: #1d2d24;
   }
 
   @media (max-width: 680px) {
@@ -344,9 +327,15 @@
   }
 </style>
 
-<script>
-setTimeout(() => {
-  window.location.href = "{{ url_for('index') }}";
-}, 10000);
-</script>
+
+  {% if not pending and checkout_token %}
+  <script>
+    const completedToken = {{ checkout_token|tojson }};
+    const checkout = JSON.parse(sessionStorage.getItem('tomatoCheckout') || 'null');
+    if (checkout?.token === completedToken) {
+      localStorage.removeItem('tomatoCart');
+      sessionStorage.removeItem('tomatoCheckout');
+    }
+  </script>
+  {% endif %}
 {% endblock %}

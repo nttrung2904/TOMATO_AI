@@ -712,8 +712,9 @@
       {% if conversations %}
         {% for conv in conversations %}
           <div class="conversation-item" 
-               onclick="selectConversation('{{ conv.id }}', '{{ conv.other_user.name }}', {{ conv.other_user.is_admin|lower }})"
-               data-conv-id="{{ conv.id }}">
+               data-conv-id="{{ conv.id }}"
+               data-user-name="{{ conv.other_user.name }}"
+               data-is-admin="{{ conv.other_user.is_admin|lower }}">
             <div class="conversation-header">
               <div class="conversation-name">
                 {{ conv.other_user.name }}
@@ -801,7 +802,7 @@
     <div class="users-list" id="usersList">
       {% if other_users %}
         {% for user in other_users %}
-          <div class="user-item" onclick="startChat('{{ user.id }}')">
+          <div class="user-item" data-chat-user-id="{{ user.id }}">
             <div class="user-info">
               <div class="user-name">
                 {{ user.name }}
@@ -837,16 +838,19 @@ function selectConversation(convId, userName, isAdmin) {
   // Reset hash để load lại messages cho conversation mới
   lastMessagesHash = '';
   
-  // Update active state
   document.querySelectorAll('.conversation-item').forEach(item => {
-    item.classList.remove('active');
+    item.classList.toggle('active', item.dataset.convId === convId);
   });
-  document.querySelector(`[data-conv-id="${convId}"]`).classList.add('active');
-  
-  // Update header
-  let adminBadge = isAdmin ? '<span class="admin-badge">ADMIN</span>' : '';
-  document.getElementById('chatTitle').innerHTML = userName + ' ' + adminBadge;
-  
+
+  const title = document.getElementById('chatTitle');
+  title.textContent = userName;
+  if (isAdmin) {
+    const badge = document.createElement('span');
+    badge.className = 'admin-badge';
+    badge.textContent = 'ADMIN';
+    title.append(' ', badge);
+  }
+
   // Show input area
   document.getElementById('chatInputArea').style.display = 'block';
   
@@ -1030,33 +1034,44 @@ function updateConversationsList(conversations) {
     return;
   }
   
-  let html = '';
+  list.replaceChildren();
   conversations.forEach(conv => {
-    const isActive = conv.id === currentConversationId ? 'active' : '';
-    const adminBadge = conv.other_user.is_admin ? '<span class="admin-badge">ADMIN</span>' : '';
-    const time = conv.last_message ? conv.last_message.created_at.substring(0, 16).replace('T', ' ') : '';
-    const preview = conv.last_message ? conv.last_message.content.substring(0, 50) : 'Không có tin nhắn';
-    const unreadBadge = conv.unread_count_user > 0 ? `<span class="unread-badge">${conv.unread_count_user}</span>` : '';
-    
-    html += `
-      <div class="conversation-item ${isActive}" 
-           onclick="selectConversation('${conv.id}', '${conv.other_user.name}', ${conv.other_user.is_admin})"
-           data-conv-id="${conv.id}">
-        <div class="conversation-header">
-          <div class="conversation-name">
-            ${conv.other_user.name}
-            ${adminBadge}
-          </div>
-          <div class="conversation-time">${time}</div>
-        </div>
-        <div class="conversation-preview">${preview}</div>
-        ${unreadBadge}
-      </div>
-    `;
+    const item = document.createElement('div');
+    item.className = 'conversation-item';
+    item.classList.toggle('active', conv.id === currentConversationId);
+    item.dataset.convId = conv.id;
+    item.dataset.userName = conv.other_user.name;
+    item.dataset.isAdmin = String(conv.other_user.is_admin);
+
+    item.innerHTML = '<div class="conversation-header"><div class="conversation-name"></div><div class="conversation-time"></div></div><div class="conversation-preview"></div>';
+    const name = item.querySelector('.conversation-name');
+    name.textContent = conv.other_user.name;
+    if (conv.other_user.is_admin) {
+      const badge = document.createElement('span');
+      badge.className = 'admin-badge';
+      badge.textContent = 'ADMIN';
+      name.append(' ', badge);
+    }
+    item.querySelector('.conversation-time').textContent = conv.last_message
+      ? conv.last_message.created_at.substring(0, 16).replace('T', ' ')
+      : '';
+    item.querySelector('.conversation-preview').textContent = conv.last_message
+      ? conv.last_message.content.substring(0, 50)
+      : 'Không có tin nhắn';
+    if (conv.unread_count_user > 0) {
+      const unread = document.createElement('span');
+      unread.className = 'unread-badge';
+      unread.textContent = conv.unread_count_user;
+      item.append(unread);
+    }
+    list.append(item);
   });
-  
-  list.innerHTML = html;
 }
+
+document.getElementById('conversationsList').addEventListener('click', event => {
+  const row = event.target.closest('.conversation-item');
+  if (row) selectConversation(row.dataset.convId, row.dataset.userName, row.dataset.isAdmin === 'true');
+});
 
 // Open new chat modal
 function openNewChatModal() {
@@ -1068,10 +1083,15 @@ function closeNewChatModal() {
   document.getElementById('newChatModal').classList.remove('show');
 }
 
+document.getElementById('newChatModal').addEventListener('click', event => {
+  const user = event.target.closest('[data-chat-user-id]');
+  if (user) startChat(user.dataset.chatUserId);
+});
+
 // Start chat with user
 async function startChat(userId) {
   try {
-    const response = await fetch(`/api/messenger/start_chat/${userId}`, {
+    const response = await fetch(`/api/messenger/start_chat/${encodeURIComponent(userId)}`, {
       method: 'POST'
     });
     
@@ -1127,13 +1147,6 @@ async function contactAdmin() {
     console.error('Error contacting admin:', error);
     alert('Không thể kết nối với Admin. Vui lòng thử lại sau.');
   }
-}
-
-// Escape HTML to prevent XSS
-function escapeHtml(text) {
-  const div = document.createElement('div');
-  div.textContent = text;
-  return div.innerHTML;
 }
 
 // Close modal when clicking outside

@@ -275,21 +275,21 @@
 
 <script>
   const ui = {
-    statusActive: {{ '"AR camera active"' if is_en else '"Camera AR đang hoạt động"' }},
-    statusInactive: {{ '"Camera inactive"' if is_en else '"Camera chưa bật"' }},
-    hudLabel: {{ '"AR status"' if is_en else '"Trạng thái AR"' }},
-    confidenceLabel: {{ '"Confidence"' if is_en else '"Độ tin cậy"' }},
-    hintTapToAnalyze: {{ '"Tap on video to place AR marker and click Analyze Frame."' if is_en else '"Chạm vào video để đặt marker AR và bấm Phân tích khung hình."' }},
-    hintCameraError: {{ '"Cannot access camera. Please grant camera permission."' if is_en else '"Không thể truy cập camera. Vui lòng cấp quyền camera."' }},
-    analyzing: {{ '"Analyzing..."' if is_en else '"Đang phân tích..."' }},
-    analyzeButton: {{ '"Analyze Frame"' if is_en else '"Phân tích khung hình"' }},
-    healthyHint: {{ '"Leaf appears healthy. Keep consistent watering and airflow."' if is_en else '"Lá có vẻ khỏe mạnh. Hãy duy trì tưới nước và thông thoáng ổn định."' }},
-    diseaseHint: {{ '"Disease signal detected. Open standard webcam mode for detailed probabilities and severity."' if is_en else '"Phát hiện dấu hiệu bệnh. Mở chế độ webcam chuẩn để xem chi tiết xác suất và mức độ nghiêm trọng."' }},
-    analyzeFailed: {{ '"Analyze failed"' if is_en else '"Phân tích thất bại"' }},
-    hideHud: {{ '"Hide HUD"' if is_en else '"Ẩn HUD"' }},
-    showHud: {{ '"Show HUD"' if is_en else '"Hiện HUD"' }},
-    autoOn: {{ '"Auto analyze mode ON."' if is_en else '"Đã bật chế độ tự động phân tích."' }},
-    autoOff: {{ '"Auto analyze mode OFF."' if is_en else '"Đã tắt chế độ tự động phân tích."' }},
+    statusActive: {{ ('AR camera active' if is_en else 'Camera AR đang hoạt động')|tojson }},
+    statusInactive: {{ ('Camera inactive' if is_en else 'Camera chưa bật')|tojson }},
+    hudLabel: {{ ('AR status' if is_en else 'Trạng thái AR')|tojson }},
+    confidenceLabel: {{ ('Confidence' if is_en else 'Độ tin cậy')|tojson }},
+    hintTapToAnalyze: {{ ('Tap on video to place AR marker and click Analyze Frame.' if is_en else 'Chạm vào video để đặt marker AR và bấm Phân tích khung hình.')|tojson }},
+    hintCameraError: {{ ('Cannot access camera. Please grant camera permission.' if is_en else 'Không thể truy cập camera. Vui lòng cấp quyền camera.')|tojson }},
+    analyzing: {{ ('Analyzing...' if is_en else 'Đang phân tích...')|tojson }},
+    analyzeButton: {{ ('Analyze Frame' if is_en else 'Phân tích khung hình')|tojson }},
+    healthyHint: {{ ('Leaf appears healthy. Keep consistent watering and airflow.' if is_en else 'Lá có vẻ khỏe mạnh. Hãy duy trì tưới nước và thông thoáng ổn định.')|tojson }},
+    diseaseHint: {{ ('Disease signal detected. Open standard webcam mode for detailed probabilities and severity.' if is_en else 'Phát hiện dấu hiệu bệnh. Mở chế độ webcam chuẩn để xem chi tiết xác suất và mức độ nghiêm trọng.')|tojson }},
+    analyzeFailed: {{ ('Analyze failed' if is_en else 'Phân tích thất bại')|tojson }},
+    hideHud: {{ ('Hide HUD' if is_en else 'Ẩn HUD')|tojson }},
+    showHud: {{ ('Show HUD' if is_en else 'Hiện HUD')|tojson }},
+    autoOn: {{ ('Auto analyze mode ON.' if is_en else 'Đã bật chế độ tự động phân tích.')|tojson }},
+    autoOff: {{ ('Auto analyze mode OFF.' if is_en else 'Đã tắt chế độ tự động phân tích.')|tojson }},
   };
 
   const video = document.getElementById('ar-video');
@@ -448,9 +448,11 @@
       resultBox.style.display = 'block';
       resultClass.textContent = data.prediction.class;
       resultConfidence.textContent = (data.prediction.confidence * 100).toFixed(1) + '%';
-      resultHint.textContent = data.prediction.class.toLowerCase().includes('healthy')
-        ? ui.healthyHint
-        : ui.diseaseHint;
+      if (!data.prediction.labels_verified) {
+        resultHint.textContent = {{ ('This model uses unverified labels.' if is_en else 'Mô hình đang dùng nhãn tạm. Tên bệnh cần được xác minh.')|tojson }};
+      } else {
+        resultHint.textContent = data.prediction.class.toLowerCase().includes('healthy') ? ui.healthyHint : ui.diseaseHint;
+      }
     } catch (err) {
       console.error(err);
       resultHint.textContent = ui.analyzeFailed + ': ' + err.message;

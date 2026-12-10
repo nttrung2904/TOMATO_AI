@@ -717,7 +717,7 @@
         <!-- Order Items -->
         <div class="order-items">
           <h3 style="margin: 20px 0 15px 0; font-size: 1.1em;">Sản phẩm:</h3>
-          {% for item in tracking.order.items %}
+          {% for item in tracking.order.get('items', []) %}
           <div class="order-item">
             <div>
               <div class="item-name">{{ item.name }}</div>

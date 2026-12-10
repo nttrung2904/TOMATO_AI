@@ -326,7 +326,7 @@
       <p>Đăng nhập để quản lý đơn hàng và địa chỉ</p>
     </div>
     
-    <form method="POST" action="{{ url_for('login') }}">
+    <form method="POST" action="{{ url_for('login', next=request.args.get('next')) }}">
       <div class="form-group">
         <label for="email">Email hoặc Tài khoản</label>
         <input type="text" id="email" name="email" required 

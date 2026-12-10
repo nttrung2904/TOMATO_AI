@@ -57,80 +57,64 @@ def compute_hist(img_bgr):
 
 # ==================== COMPUTER VISION ENHANCEMENTS ====================
 
+def _gradcam_forward(model, layer_name):
+    """Find the target feature map and keep its connection to the classifier."""
+    conv_types = (tf.keras.layers.Conv2D, tf.keras.layers.DepthwiseConv2D, tf.keras.layers.SeparableConv2D)
+    for layer in reversed(model.layers):
+        if isinstance(layer, tf.keras.Model):
+            nested_forward = _gradcam_forward(layer, layer_name)
+            if nested_forward is None:
+                continue
+            # A nested model has internal tensors and tensors from its call in the outer graph.
+            # Use the call tensors to connect the probe to the outer preprocessing and head.
+            call = layer._inbound_nodes[-1]
+            outer_input = model.inputs[0]
+            nested_input = call.input_tensors[0]
+            stem = tf.keras.Model(outer_input, nested_input) if nested_input is not outer_input else None
+            head = tf.keras.Model(call.output_tensors[0], model.outputs[0])
+
+            def forward(image):
+                features_input = stem(image, training=False) if stem is not None else image
+                activations, nested_prediction = nested_forward(features_input)
+                return activations, head(nested_prediction, training=False)
+
+            return forward
+        if (layer_name is not None and layer.name == layer_name) or (
+            layer_name is None and isinstance(layer, conv_types)
+        ):
+            probe = tf.keras.Model(model.inputs[0], [layer.output, model.outputs[0]])
+
+            def forward(image):
+                return probe(image, training=False)
+
+            return forward
+    return None
+
+
 def generate_gradcam(model, img_array, pred_index=None, layer_name=None):
-    """
-    Generate Grad-CAM heatmap for model prediction.
-    
-    Args:
-        model: Keras model
-        img_array: Preprocessed image array (batch_size, height, width, channels)
-        pred_index: Index of predicted class (default: argmax of predictions)
-        layer_name: Name of target conv layer (default: last conv layer)
-    
-    Returns:
-        heatmap: numpy array (height, width) with values in [0, 1]
-    """
+    """Return a normalized heatmap for the requested class and convolutional layer."""
     try:
-        # Find last convolutional layer if not specified
-        if layer_name is None:
-            for layer in reversed(model.layers):
-                # Check if layer is convolutional by checking class name or output shape
-                layer_class_name = layer.__class__.__name__
-                if 'Conv' in layer_class_name:
-                    layer_name = layer.name
-                    break
-                # Fallback: check if has 4D output (but safely)
-                elif hasattr(layer, 'output_shape') and layer.output_shape is not None:
-                    try:
-                        if len(layer.output_shape) == 4:
-                            layer_name = layer.name
-                            break
-                    except (TypeError, AttributeError):
-                        continue
-        
-        if layer_name is None:
-            logging.getLogger(__name__).warning("No convolutional layer found for Grad-CAM")
+        forward = _gradcam_forward(model, layer_name)
+        if forward is None:
             return None
-        
-        # Create gradient model
-        grad_model = tf.keras.models.Model(
-            inputs=[model.inputs],
-            outputs=[model.get_layer(layer_name).output, model.output]
-        )
-        
-        # Compute gradients
+
+        # Watching the input also records feature gradients through a frozen backbone.
+        image = tf.convert_to_tensor(img_array)
         with tf.GradientTape() as tape:
-            conv_outputs, predictions = grad_model(img_array)
+            tape.watch(image)
+            features, predictions = forward(image)
             if pred_index is None:
                 pred_index = tf.argmax(predictions[0])
-            class_channel = predictions[:, pred_index]
-        
-        # Gradient of class output w.r.t. feature map
-        grads = tape.gradient(class_channel, conv_outputs)
-        
-        # Global average pooling of gradients
-        pooled_grads = tf.reduce_mean(grads, axis=(0, 1, 2))
-        
-        # Weight feature maps by gradients
-        conv_outputs = conv_outputs[0]
-        pooled_grads = pooled_grads.numpy()
-        conv_outputs = conv_outputs.numpy()
-        
-        for i in range(pooled_grads.shape[0]):
-            conv_outputs[:, :, i] *= pooled_grads[i]
-        
-        # Create heatmap
-        heatmap = np.mean(conv_outputs, axis=-1)
-        
-        # Normalize to [0, 1]
-        heatmap = np.maximum(heatmap, 0)  # ReLU
-        if heatmap.max() > 0:
-            heatmap /= heatmap.max()
-        
-        return heatmap
-        
-    except Exception as e:
-        logging.getLogger(__name__).exception("Error generating Grad-CAM: %s", e)
+            score = predictions[:, pred_index]
+
+        gradients = tape.gradient(score, features)
+        if gradients is None:
+            return None
+        weights = tf.reduce_mean(gradients, axis=(0, 1, 2))
+        heatmap = tf.nn.relu(tf.reduce_sum(features[0] * weights, axis=-1))
+        return tf.math.divide_no_nan(heatmap, tf.reduce_max(heatmap)).numpy()
+    except (AttributeError, IndexError, KeyError, ValueError, TypeError, tf.errors.OpError) as error:
+        logging.getLogger(__name__).warning("Grad-CAM unavailable for %s: %s", model.name, type(error).__name__)
         return None
 
 
@@ -256,9 +240,8 @@ def check_image_quality(img_bgr, min_size=100, max_blur_threshold=100):
             issues.append("Low contrast")
             quality_score -= 10
         
-        is_good = quality_score >= 50
-        
-        return is_good, max(0, quality_score), issues
+        quality_score = max(0.0, float(quality_score))
+        return quality_score >= 50, quality_score, issues
         
     except Exception as e:
         logging.getLogger(__name__).exception("Error checking image quality: %s", e)

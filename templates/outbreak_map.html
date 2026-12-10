@@ -660,26 +660,26 @@ function displayOutbreaks(outbreaks) {
     }[status];
 
     const popupContent = `
-      <div class="popup-title">${outbreak.disease_name_vn || outbreak.disease_name}</div>
+      <div class="popup-title">${escapeHtml(outbreak.disease_name_vn || outbreak.disease_name)}</div>
       <div class="popup-info">
         <strong>📍 Vị trí:</strong>
-        <span>${outbreak.location}</span>
+        <span>${escapeHtml(outbreak.location)}</span>
       </div>
       <div class="popup-info">
         <strong>⚠️ Mức độ:</strong>
-        <span class="severity-badge ${severity}">${severityText}</span>
+        <span class="severity-badge ${escapeHtml(severity)}">${severityText}</span>
       </div>
       <div class="popup-info">
         <strong>📊 Trạng thái:</strong>
-        <span class="status-badge ${status}">${statusText}</span>
+        <span class="status-badge ${escapeHtml(status)}">${statusText}</span>
       </div>
       <div class="popup-info">
         <strong>📏 Diện tích:</strong>
-        <span>${outbreak.affected_area}</span>
+        <span>${escapeHtml(outbreak.affected_area)}</span>
       </div>
       <div class="popup-info">
         <strong>👤 Báo cáo:</strong>
-        <span>${outbreak.reported_by}</span>
+        <span>${escapeHtml(outbreak.reported_by)}</span>
       </div>
       <div class="popup-info">
         <strong>📅 Ngày:</strong>
@@ -687,12 +687,12 @@ function displayOutbreaks(outbreaks) {
       </div>
       <div class="popup-info">
         <strong>📝 Mô tả:</strong>
-        <span>${outbreak.description}</span>
+        <span>${escapeHtml(outbreak.description)}</span>
       </div>
       ${outbreak.contact ? `
       <div class="popup-info">
         <strong>📞 Liên hệ:</strong>
-        <span>${outbreak.contact}</span>
+        <span>${escapeHtml(outbreak.contact)}</span>
       </div>
       ` : ''}
     `;

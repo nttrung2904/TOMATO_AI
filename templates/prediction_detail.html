@@ -215,6 +215,9 @@
         <div class="detail-content">
             <div class="detail-header">
                 <h1 class="detail-title">{{ disease_info.name }}</h1>
+                {% if not prediction.labels_verified %}
+                  <p role="status">Bản ghi này dùng nhãn chưa được xác minh theo mô hình.</p>
+                {% endif %}
                 <div class="detail-meta">
                     <span>⏰ {{ prediction.formatted_time }}</span>
                     <span>🤖 Model: {{ prediction.model_name }}</span>

@@ -823,12 +823,15 @@
 
 <script>
 let cart = JSON.parse(localStorage.getItem('tomatoCart') || '[]');
-const user = {{ user | tojson | safe }};
+const signedIn = {{ (user is not none)|tojson }};
 const addresses = {{ addresses | tojson | safe }};
 const defaultImage = '{{ url_for('static', filename='images/tomato.jpg') }}';
+const productImages = {{ product_images | default({}) | tojson }};
+const staticImageRoot = {{ url_for('static', filename='')|tojson }};
 let selectedAddress = null;
 let selectedPayment = 'cod';
 let appliedCoupon = null;
+let checkoutInProgress = false;
 
 function getCartItemKey(item) {
   return item.cart_key || `${item.id}__${item.variant_id || 'default'}`;
@@ -919,28 +922,17 @@ function renderCart() {
   }
   
   const total = calculateTotal();
-  let shipping = total > 500000 ? 0 : 30000;
-  
-  // Calculate discount
-  let discount = 0;
-  if (appliedCoupon) {
-    if (appliedCoupon.discount_type === 'shipping') {
-      discount = shipping; // Free shipping
-      shipping = 0;
-    } else {
-      discount = appliedCoupon.discount_amount;
-    }
-  }
-  
-  const finalTotal = total + shipping - discount;
-  
+  const { shipping, discount, finalTotal } = calculateCartCost(total);
+
   const cartItemsHtml = cart.map(item => {
     const itemKey = getCartItemKey(item);
     const variantText = item.variant_name ? `<div style="font-size: 0.85em; color: #5f747d; margin-top: 3px;">Biến thể: ${item.variant_name}</div>` : '';
+    const image = String(productImages[item.id] || item.image || defaultImage);
+    const imageUrl = image.startsWith('/') || /^https?:\/\//i.test(image) ? image : staticImageRoot + image;
 
     return `
     <div class="cart-item">
-      <img src="${item.image || defaultImage}" 
+      <img src="${escapeHtml(imageUrl)}"
            alt="${item.name}" 
            class="item-image">
       <div class="item-details">
@@ -969,7 +961,7 @@ function renderCart() {
   
   // Address section
   let addressSection = '';
-  if (user) {
+  if (signedIn) {
     if (addresses && addresses.length > 0) {
       addressSection = `
         <div class="form-section">
@@ -1042,27 +1034,19 @@ function renderCart() {
     couponSection = `
       <div class="coupon-applied">
         <div class="coupon-info">
-          🎟️ ${appliedCoupon.code}
+          🎟️ ${escapeCartText(appliedCoupon.code)}
           <div style="font-size: 0.85em; font-weight: normal; color: #666;">
-            ${appliedCoupon.description}
+            ${escapeCartText(appliedCoupon.description)}
           </div>
         </div>
         <button type="button" class="coupon-remove" onclick="removeCoupon()" title="Xóa mã">✕</button>
       </div>
     `;
     
-    // Calculate final discount
-    let discountAmount = 0;
-    if (appliedCoupon.discount_type === 'shipping') {
-      discountAmount = shipping; // Free shipping
-    } else {
-      discountAmount = appliedCoupon.discount_amount;
-    }
-    
     discountRow = `
       <div class="discount-row">
         <span>🎉 Giảm giá</span>
-        <span>-${formatPrice(discountAmount)}</span>
+        <span>-${formatPrice(discount)}</span>
       </div>
     `;
   } else {
@@ -1121,8 +1105,8 @@ function renderCart() {
               💳 Phương thức thanh toán
             </div>
             <div class="payment-methods">
-              <label class="payment-option selected" onclick="selectPayment('cod')">
-                <input type="radio" name="payment" value="cod" checked>
+              <label class="payment-option ${selectedPayment === 'cod' ? 'selected' : ''}" onclick="selectPayment('cod', this)">
+                <input type="radio" name="payment" value="cod" ${selectedPayment === 'cod' ? 'checked' : ''}>
                 <div class="payment-icon">💵</div>
                 <div class="payment-info">
                   <div class="payment-name">Thanh toán khi nhận hàng</div>
@@ -1130,8 +1114,8 @@ function renderCart() {
                 </div>
               </label>
               
-              <label class="payment-option" onclick="selectPayment('vnpay')">
-                <input type="radio" name="payment" value="vnpay">
+              <label class="payment-option ${selectedPayment === 'vnpay' ? 'selected' : ''}" onclick="selectPayment('vnpay', this)">
+                <input type="radio" name="payment" value="vnpay" ${selectedPayment === 'vnpay' ? 'checked' : ''}>
                 <div class="payment-icon">💳</div>
                 <div class="payment-info">
                   <div class="payment-name">VNPay</div>
@@ -1139,8 +1123,8 @@ function renderCart() {
                 </div>
               </label>
               
-              <label class="payment-option" onclick="selectPayment('momo')">
-                <input type="radio" name="payment" value="momo">
+              <label class="payment-option ${selectedPayment === 'momo' ? 'selected' : ''}" onclick="selectPayment('momo', this)">
+                <input type="radio" name="payment" value="momo" ${selectedPayment === 'momo' ? 'checked' : ''}>
                 <div class="payment-icon">🎀</div>
                 <div class="payment-info">
                   <div class="payment-name">Ví MoMo</div>
@@ -1175,15 +1159,15 @@ function selectAddress(addressId) {
   document.querySelectorAll('.address-selector').forEach(el => {
     el.classList.remove('selected');
   });
-  event.currentTarget.classList.add('selected');
+  element.classList.add('selected');
 }
 
-function selectPayment(method) {
+function selectPayment(method, element) {
   selectedPayment = method;
   document.querySelectorAll('.payment-option').forEach(el => {
     el.classList.remove('selected');
   });
-  event.currentTarget.classList.add('selected');
+  element.classList.add('selected');
 }
 
 // ========== Coupon Functions ==========
@@ -1230,141 +1214,118 @@ function removeCoupon() {
   renderCart();
 }
 
-function calculateDiscount(total, shipping) {
-  if (!appliedCoupon) return 0;
-  
-  if (appliedCoupon.discount_type === 'shipping') {
-    return shipping; // Free shipping discount
-  } else {
-    return appliedCoupon.discount_amount;
+function calculateCartCost(subtotal) {
+  const shipping = subtotal > 500000 ? 0 : 30000;
+  let discount = 0;
+  if (appliedCoupon?.discount_type === 'shipping') {
+    discount = shipping;
+  } else if (appliedCoupon?.discount_type === 'percent') {
+    const limit = appliedCoupon.max_discount ?? subtotal;
+    discount = Math.round(Math.min(subtotal, limit, subtotal * appliedCoupon.discount_value / 100));
+  } else if (appliedCoupon?.discount_type === 'fixed') {
+    discount = Math.min(subtotal, appliedCoupon.discount_amount);
   }
+  return { shipping, discount, finalTotal: subtotal + shipping - discount };
 }
 
-// ========== Checkout Function ==========
+function escapeCartText(value) {
+  const text = document.createElement('span');
+  text.textContent = value;
+  return text.innerHTML;
+}
 
 async function checkout(event) {
   event.preventDefault();
-  
-  const total = calculateTotal();
-  let shipping = total > 500000 ? 0 : 30000;
-  
-  // Calculate discount
-  let discount = 0;
-  if (appliedCoupon) {
-    if (appliedCoupon.discount_type === 'shipping') {
-      discount = shipping; // Free shipping
-      shipping = 0;
-    } else {
-      discount = appliedCoupon.discount_amount;
-    }
-  }
-  
-  const finalTotal = total + shipping - discount;
-  
-  let customerName, customerPhone, customerAddress;
-  
-  if (user) {
-    if (!selectedAddress && addresses.length > 0) {
-      alert('Vui lòng chọn địa chỉ giao hàng');
+  if (checkoutInProgress) return;
+
+  let customerName;
+  let customerPhone;
+  let customerAddress;
+  if (signedIn) {
+    if (!selectedAddress) {
+      alert(addresses.length ? 'Vui lòng chọn địa chỉ giao hàng' : 'Vui lòng thêm địa chỉ trong trang cá nhân');
       return;
     }
-    if (!selectedAddress && addresses.length === 0) {
-      alert('Vui lòng thêm địa chỉ giao hàng trong trang cá nhân');
-      return;
-    }
-    
     customerName = selectedAddress.full_name;
     customerPhone = selectedAddress.phone;
-    customerAddress = `${selectedAddress.address}, ${selectedAddress.district}, ${selectedAddress.city}`;
+    customerAddress = [selectedAddress.address, selectedAddress.district, selectedAddress.city].filter(Boolean).join(', ');
   } else {
-    // Guest checkout
-    customerName = document.getElementById('guest-name').value;
-    customerPhone = document.getElementById('guest-phone').value;
-    customerAddress = document.getElementById('guest-address').value;
-    
+    customerName = document.getElementById('guest-name').value.trim();
+    customerPhone = document.getElementById('guest-phone').value.trim();
+    customerAddress = document.getElementById('guest-address').value.trim();
     if (!customerName || !customerPhone || !customerAddress) {
       alert('Vui lòng điền đầy đủ thông tin giao hàng');
       return;
     }
   }
-  
-  const orderNote = document.getElementById('order-note').value;
-  
-  const orderData = {
-    customer_name: customerName,
-    customer_phone: customerPhone,
-    customer_address: customerAddress,
-    order_note: orderNote,
-    items: cart,
-    subtotal: total,
-    shipping: shipping,
-    discount: discount,
-    coupon_code: appliedCoupon ? appliedCoupon.code : '',
-    total: finalTotal,
-    payment_method: selectedPayment
-  };
-  
+
+  const items = cart.map(({ id, variant_id, variant_name, quantity }) => ({
+    id, variant_id, variant_name, quantity
+  }));
+  const couponCode = appliedCoupon?.code || '';
+  const fingerprint = JSON.stringify({ items, couponCode, method: selectedPayment });
+  const cached = JSON.parse(sessionStorage.getItem('tomatoCheckout') || 'null');
+  const checkoutToken = cached?.fingerprint === fingerprint
+    ? cached.token
+    : Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+  sessionStorage.setItem('tomatoCheckout', JSON.stringify({ fingerprint, token: checkoutToken }));
+
+  checkoutInProgress = true;
+  const button = event.submitter;
+  if (button) button.disabled = true;
   try {
-    const response = await fetch('/api/order/submit', {
+    const response = await fetch({{ url_for('submit_order')|tojson }}, {
       method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify(orderData)
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        customer_name: customerName,
+        customer_phone: customerPhone,
+        customer_address: customerAddress,
+        order_note: document.getElementById('order-note').value,
+        items,
+        coupon_code: couponCode,
+        payment_method: selectedPayment,
+        checkout_token: checkoutToken,
+      }),
     });
-    
-    const result = await response.json();
-    
-    if (result.ok) {
-      const orderId = result.order_id;
-      
-      // Handle online payment (VNPay, MoMo)
-      if (selectedPayment === 'vnpay' || selectedPayment === 'momo') {
-        // Create payment transaction
-        const paymentResponse = await fetch('/api/payment/create', {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({
-            payment_method: selectedPayment,
-            order_id: orderId,
-            amount: finalTotal,
-            order_info: `Thanh toán đơn hàng #${orderId} - Tomato AI`
-          })
-        });
-        
-        const paymentResult = await paymentResponse.json();
-        
-        if (paymentResult.ok && paymentResult.payment_url) {
-          // Redirect to payment gateway
-          alert(`Đơn hàng #${orderId} đã được tạo. Bạn sẽ được chuyển đến trang thanh toán ${selectedPayment === 'vnpay' ? 'VNPay' : 'MoMo'}...`);
-          
-          // Don't clear cart yet - will clear after successful payment
-          window.location.href = paymentResult.payment_url;
-        } else {
-          alert('Không thể tạo giao dịch thanh toán. Vui lòng chọn phương thức khác hoặc thử lại!');
-        }
-      } 
-      // Handle COD
-      else if (selectedPayment === 'cod') {
-        alert('Đặt hàng thành công! Đơn hàng #' + orderId + ' đã được tạo.\n\nBạn sẽ thanh toán khi nhận hàng.');
-        
-        // Clear cart for COD orders
-        cart = [];
-        saveCart();
-        
-        // Redirect after 1 second
-        setTimeout(() => {
-          if (user) {
-            window.location.href = '{{ url_for("profile") }}';
-          } else {
-            window.location.href = '{{ url_for("shop") }}';
-          }
-        }, 1000);
-      }
-    } else {
-      alert('Có lỗi xảy ra: ' + (result.error || 'Vui lòng thử lại!'));
+    const order = await response.json();
+    if (!order.ok) {
+      if (order.new_checkout) sessionStorage.removeItem('tomatoCheckout');
+      alert(order.error || 'Không thể tạo đơn hàng');
+      return;
     }
+
+    if (order.payment_method === 'cod') {
+      cart = [];
+      saveCart();
+      sessionStorage.removeItem('tomatoCheckout');
+      alert('Đặt hàng thành công! Đơn #' + order.order_id + ' sẽ thanh toán khi nhận hàng.');
+      window.location.href = signedIn ? {{ url_for('profile')|tojson }} : {{ url_for('shop')|tojson }};
+      return;
+    }
+
+    const paymentResponse = await fetch({{ url_for('create_payment')|tojson }}, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        order_id: order.order_id,
+        payment_method: order.payment_method,
+        amount: order.total,
+      }),
+    });
+    const payment = await paymentResponse.json();
+    if (!payment.ok || !payment.payment_url) {
+      if (payment.new_checkout) sessionStorage.removeItem('tomatoCheckout');
+      alert('Đơn #' + order.order_id + '. ' + (payment.error || 'Chưa tạo được giao dịch. Vui lòng thử lại.'));
+      return;
+    }
+    window.location.href = payment.payment_url;
   } catch (error) {
     console.error('Checkout error:', error);
-    alert('Không thể kết nối đến server!');
+    alert('Không thể kết nối đến server. Vui lòng thử lại.');
+  } finally {
+    checkoutInProgress = false;
+    if (button) button.disabled = false;
   }
 }
 

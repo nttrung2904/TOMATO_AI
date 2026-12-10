@@ -2,1346 +2,291 @@
 
 {% block title %}Hỏi đáp | Tomato AI{% endblock %}
 
+{% block head %}
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/chat.css') }}">
+{% if expert_avatar_model_url %}
+<script type="importmap">
+  {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js"}}
+</script>
+{% endif %}
+{% endblock %}
+
 {% block content %}
-<style>
-  .chat-container {
-    width: 100%;
-    border: 1px solid #e0e0e0;
-    border-radius: 12px;
-    overflow: hidden;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.08);
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    background: #ffffff;
-  }
-
-  .chat-page-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 420px;
-    gap: 18px;
-    align-items: start;
-    margin-top: 18px;
-  }
-
-  .chat-main-column {
-    min-width: 0;
-  }
-
-  .virtual-expert-sidebar {
-    position: sticky;
-    top: 92px;
-    align-self: start;
-    border: 1px solid #dce7ef;
-    border-radius: 18px;
-    background: linear-gradient(180deg, #f5fbf5 0%, #eef7ff 100%);
-    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.1);
-    overflow: hidden;
-  }
-
-  .virtual-expert-panel--sidebar {
-    display: flex;
-    flex-direction: column;
-    padding: 18px;
-    gap: 14px;
-    border-bottom: none;
-    background: transparent;
-  }
-
-  .virtual-expert-panel {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 16px 18px;
-    border-bottom: 1px solid #e0e0e0;
-    background: linear-gradient(135deg, #f0f9f0 0%, #eef7ff 100%);
-  }
-
-  .expert-avatar {
-    width: 100%;
-    min-width: 0;
-    height: 520px;
-    border-radius: 16px;
-    background: #ffffff;
-    border: 1px solid #d7e6d7;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
-    position: relative;
-    cursor: pointer;
-    user-select: none;
-  }
-
-  .expert-3d-canvas {
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
-  }
-
-  .expert-fallback {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .expert-custom-image {
-    width: 88%;
-    height: 88%;
-    object-fit: contain;
-    filter: drop-shadow(0 10px 16px rgba(19, 63, 33, 0.26));
-  }
-
-  .expert-svg.hidden,
-  .expert-custom-image.hidden {
-    display: none;
-  }
-
-  .expert-fallback.hidden {
-    display: none;
-  }
-
-  .expert-status-wrap {
-    flex: 1;
-  }
-
-  .expert-sidebar .expert-status-wrap {
-    padding: 0 2px;
-  }
-
-  .expert-title {
-    margin: 0;
-    font-size: 1.05rem;
-    color: #1f2937;
-    font-weight: 700;
-  }
-
-  .expert-subtitle {
-    margin: 3px 0 8px;
-    color: #546477;
-    font-size: 0.95rem;
-    line-height: 1.45;
-  }
-
-  .expert-state {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 10px;
-    border-radius: 999px;
-    background-color: #ffffff;
-    border: 1px solid #cfdde7;
-    color: #2d4558;
-    font-size: 0.84rem;
-    font-weight: 600;
-  }
-
-  .state-dot {
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    background-color: #4b5563;
-  }
-
-  .state-dot.idle { background-color: #4b5563; }
-  .state-dot.greeting { background-color: #2563eb; }
-  .state-dot.listening { background-color: #dc2626; }
-  .state-dot.thinking { background-color: #f59e0b; }
-  .state-dot.speaking { background-color: #16a34a; }
-
-  .expert-svg {
-    width: 420px;
-    height: 420px;
-    image-rendering: pixelated;
-    shape-rendering: crispEdges;
-    transform-origin: center;
-    transition: transform 0.2s ease;
-    animation: expert-breathe 4.2s ease-in-out infinite;
-  }
-
-  .expert-svg.action-speaking {
-    animation: expert-speak-body 0.72s ease-in-out infinite;
-  }
-
-  .expert-svg.action-thinking {
-    animation: expert-think-body 1.15s ease-in-out infinite;
-  }
-
-  .expert-svg.action-listening {
-    animation: expert-listen-body 0.8s ease-in-out infinite;
-  }
-
-  .expert-svg.action-greeting {
-    animation: expert-greeting-body 1s ease-in-out 2;
-  }
-
-  .mouth {
-    transform-origin: center;
-    transition: all 0.1s ease;
-  }
-
-  .torso {
-    transform-origin: 60px 84px;
-    transition: transform 0.18s ease;
-  }
-
-  .arm-left,
-  .arm-right,
-  .leg-left,
-  .leg-right {
-    transform-origin: center;
-    transition: transform 0.18s ease;
-  }
-
-  .hand {
-    transform-origin: 20px 60px;
-    transition: transform 0.2s ease;
-  }
-
-  .expert-svg.action-greeting .hand {
-    animation: hand-wave 0.5s ease-in-out 4;
-  }
-
-  .expert-svg.action-speaking .torso {
-    animation: torso-talk 0.72s ease-in-out infinite;
-  }
-
-  .expert-svg.action-thinking .torso {
-    animation: torso-think 1.15s ease-in-out infinite;
-  }
-
-  .expert-svg.action-listening .torso {
-    animation: torso-listen 0.8s ease-in-out infinite;
-  }
-
-  .expert-svg.action-greeting .torso {
-    animation: torso-greet 1s ease-in-out 2;
-  }
-
-  .expert-svg.hover-active .torso {
-    animation: torso-watch 0.8s ease-in-out infinite;
-  }
-
-  .expert-svg.hover-active .mouth {
-    animation: mouth-watch 0.8s ease-in-out infinite;
-  }
-
-  .expert-svg.hover-active {
-    filter: drop-shadow(0 6px 10px rgba(39, 86, 39, 0.22));
-  }
-
-  .expert-svg.action-laughing .torso {
-    animation: torso-laugh 0.38s ease-in-out infinite;
-  }
-
-  .expert-svg.action-laughing .mouth {
-    animation: mouth-laugh 0.38s ease-in-out infinite;
-  }
-
-  .expert-svg.action-laughing .arm-left,
-  .expert-svg.action-laughing .arm-right {
-    animation: arm-tickle 0.32s ease-in-out infinite;
-  }
-
-  .expert-svg.action-laughing .leg-left,
-  .expert-svg.action-laughing .leg-right {
-    animation: leg-bounce 0.32s ease-in-out infinite;
-  }
-
-  .expert-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-
-  .expert-action-btn {
-    flex: 1 1 140px;
-    border: 1px solid #d3dbe4;
-    border-radius: 12px;
-    background: rgba(255, 255, 255, 0.88);
-    padding: 10px 12px;
-    text-align: left;
-    cursor: pointer;
-    font-size: 0.92rem;
-    color: #1f2937;
-    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
-  }
-
-  .expert-action-btn:hover {
-    transform: translateY(-2px);
-    border-color: #9db6cc;
-    box-shadow: 0 10px 20px rgba(15, 23, 42, 0.08);
-  }
-
-  @keyframes expert-nod {
-    0%, 100% { transform: translateY(0px); }
-    40% { transform: translateY(2px); }
-    60% { transform: translateY(0px); }
-  }
-
-  @keyframes expert-breathe {
-    0%, 100% { transform: translateY(0px) scale(1); }
-    50% { transform: translateY(-1px) scale(1.01); }
-  }
-
-  @keyframes expert-speak-body {
-    0%, 100% { transform: translateY(0px) rotate(0deg) scale(1); }
-    25% { transform: translateY(-2px) rotate(-2deg) scale(1.015); }
-    50% { transform: translateY(2px) rotate(2.4deg) scale(1.03); }
-    75% { transform: translateY(-1px) rotate(-1.4deg) scale(1.015); }
-  }
-
-  @keyframes expert-think-body {
-    0%, 100% { transform: translateY(0px) rotate(0deg) scale(1); }
-    50% { transform: translateY(-1px) rotate(-2.5deg) scale(0.995); }
-  }
-
-  @keyframes expert-listen-body {
-    0%, 100% { transform: translateY(0px) rotate(0deg) scale(1); }
-    50% { transform: translateY(1px) rotate(1.8deg) scale(1.02); }
-  }
-
-  @keyframes expert-greeting-body {
-    0%, 100% { transform: translateY(0px) rotate(0deg) scale(1); }
-    35% { transform: translateY(-2px) rotate(-2deg) scale(1.01); }
-    70% { transform: translateY(1px) rotate(2deg) scale(1.015); }
-  }
-
-  @keyframes hand-wave {
-    0%, 100% { transform: rotate(0deg); }
-    50% { transform: rotate(16deg); }
-  }
-
-  @keyframes torso-talk {
-    0%, 100% { transform: translateY(0px) rotate(0deg) scale(1); }
-    25% { transform: translateY(-1px) rotate(-2deg) scale(1.01); }
-    50% { transform: translateY(2px) rotate(2.4deg) scale(1.03); }
-    75% { transform: translateY(-1px) rotate(-1.3deg) scale(1.01); }
-  }
-
-  @keyframes torso-think {
-    0%, 100% { transform: translateY(0px) rotate(0deg) scale(1); }
-    50% { transform: translateY(-1px) rotate(-3deg) scale(0.995); }
-  }
-
-  @keyframes torso-listen {
-    0%, 100% { transform: translateY(0px) rotate(0deg) scale(1); }
-    50% { transform: translateY(1px) rotate(2deg) scale(1.02); }
-  }
-
-  @keyframes torso-greet {
-    0%, 100% { transform: translateY(0px) rotate(0deg) scale(1); }
-    35% { transform: translateY(-2px) rotate(-2deg) scale(1.01); }
-    70% { transform: translateY(1px) rotate(2.2deg) scale(1.015); }
-  }
-
-  @keyframes torso-watch {
-    0%, 100% { transform: translateY(0px) rotate(0deg) scale(1); }
-    50% { transform: translateY(-1px) rotate(1.8deg) scale(1.01); }
-  }
-
-  @keyframes mouth-watch {
-    0%, 100% { transform: scale(1); }
-    50% { transform: scale(1.1, 1.05); }
-  }
-
-  @keyframes torso-laugh {
-    0%, 100% { transform: translateY(0px) rotate(0deg) scale(1); }
-    25% { transform: translateY(-2px) rotate(-2.6deg) scale(1.02); }
-    50% { transform: translateY(2px) rotate(3deg) scale(1.03); }
-    75% { transform: translateY(-1px) rotate(-1.8deg) scale(1.015); }
-  }
-
-  @keyframes mouth-laugh {
-    0%, 100% { transform: scale(1); }
-    50% { transform: scale(1.6, 1.25); }
-  }
-
-  @keyframes arm-tickle {
-    0%, 100% { transform: rotate(0deg); }
-    50% { transform: rotate(8deg); }
-  }
-
-  @keyframes leg-bounce {
-    0%, 100% { transform: translateY(0px); }
-    50% { transform: translateY(-2px); }
-  }
-
-  #chat-window {
-    flex-grow: 1;
-    padding: 20px;
-    overflow-y: auto;
-    background-color: #f9fafb;
-    min-height: 400px;
-    max-height: 60vh;
-    scroll-behavior: smooth;
-  }
-
-  .message {
-    display: flex;
-    align-items: flex-start;
-    margin-bottom: 15px;
-    max-width: 70%;
-    animation: slideIn 0.3s ease-out;
-  }
-
-  @keyframes slideIn {
-    from {
-      opacity: 0;
-      transform: translateY(10px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  .avatar {
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    margin-right: 10px;
-    flex-shrink: 0;
-  }
-
-  .content {
-    padding: 10px 15px;
-    border-radius: 18px;
-    line-height: 1.6;
-    position: relative;
-    word-wrap: break-word;
-  }
-
-  /* Markdown styling */
-  .content strong {
-    font-weight: 600;
-  }
-  .content em {
-    font-style: italic;
-  }
-  .content code {
-    background-color: rgba(0,0,0,0.1);
-    padding: 2px 6px;
-    border-radius: 4px;
-    font-family: monospace;
-    font-size: 0.9em;
-  }
-  .content ul, .content ol {
-    margin: 8px 0;
-    padding-left: 20px;
-  }
-  .content li {
-    margin: 4px 0;
-  }
-
-  /* Timestamp */
-  .message-timestamp {
-    font-size: 0.75em;
-    color: #8e8e93;
-    margin-top: 4px;
-    display: block;
-  }
-
-  /* Bot messages - left side, default color */
-  .message.bot {
-    align-self: flex-start;
-  }
-  .message.bot .content {
-    background-color: #e9e9eb;
-    color: #1c1c1e;
-    border-bottom-left-radius: 4px;
-  }
-
-  /* User messages - right side, blue color */
-  .message.user {
-    align-self: flex-end;
-    flex-direction: row-reverse;
-    margin-left: auto;
-  }
-  .message.user .avatar {
-    margin-left: 10px;
-    margin-right: 0;
-  }
-  .message.user .content {
-    background-color: #007aff;
-    color: white;
-    border-bottom-right-radius: 4px;
-  }
-
-  /* Copy button */
-  .copy-btn {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    background: rgba(255,255,255,0.9);
-    border: 1px solid #ddd;
-    border-radius: 6px;
-    padding: 4px 8px;
-    font-size: 0.8em;
-    cursor: pointer;
-    opacity: 0;
-    transition: opacity 0.2s;
-  }
-  .message.bot:hover .copy-btn {
-    opacity: 1;
-  }
-  .copy-btn:hover {
-    background: rgba(255,255,255,1);
-  }
-  .copy-btn.copied {
-    background: #4caf50;
-    color: white;
-  }
-
-  /* Typing indicator */
-  .typing-indicator {
-    display: flex;
-    align-items: center;
-    padding: 15px 20px;
-  }
-  .typing-indicator span {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background-color: #8e8e93;
-    margin: 0 3px;
-    animation: typingBounce 1.4s infinite;
-  }
-  .typing-indicator span:nth-child(2) {
-    animation-delay: 0.2s;
-  }
-  .typing-indicator span:nth-child(3) {
-    animation-delay: 0.4s;
-  }
-  @keyframes typingBounce {
-    0%, 60%, 100% {
-      transform: translateY(0);
-    }
-    30% {
-      transform: translateY(-10px);
-    }
-  }
-
-  #chat-input-area {
-    display: flex;
-    padding: 12px;
-    gap: 8px;
-    border-top: 1px solid #e0e0e0;
-    background-color: #ffffffff;
-  }
-
-  /* Voice and action buttons */
-  .voice-btn, .speaker-btn {
-    padding: 10px 12px;
-    border: 1px solid #ddd;
-    border-radius: 6px;
-    background-color: white;
-    cursor: pointer;
-    transition: all 0.2s;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 44px;
-  }
-  
-  .voice-btn:hover, .speaker-btn:hover {
-    background-color: #f0f0f0;
-    border-color: #007aff;
-  }
-  
-  .voice-btn.recording {
-    background-color: #ff3b30;
-    border-color: #ff3b30;
-    color: white;
-    animation: pulse 1.5s infinite;
-  }
-  
-  .speaker-btn.speaking {
-    background-color: #34c759;
-    border-color: #34c759;
-    color: white;
-  }
-  
-  @keyframes pulse {
-    0%, 100% {
-      transform: scale(1);
-      opacity: 1;
-    }
-    50% {
-      transform: scale(1.05);
-      opacity: 0.8;
-    }
-  }
-
-  .suggestion-bubbles {
-    padding: 10px 20px;
-    background-color: #f9fafb;
-    display: flex;
-    gap: 10px;
-    flex-wrap: wrap;
-    border-bottom: 1px solid #e0e0e0;
-  }
-  .suggestion-bubble {
-    padding: 6px 12px;
-    border-radius: 16px;
-    background-color: #e9e9eb;
-    cursor: pointer;
-    font-size: 0.9em;
-    transition: background-color 0.2s;
-  }
-  .suggestion-bubble:hover {
-    background-color: #dcdfe6;
-  }
-  
-  /* Typing indicator */
-  .typing-indicator {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 12px 16px;
-    background-color: #e9e9eb;
-    border-radius: 18px;
-    border-bottom-left-radius: 4px;
-  }
-  
-  .typing-indicator span {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background-color: #8e8e93;
-    display: inline-block;
-    animation: typing-bounce 1.4s infinite ease-in-out both;
-  }
-  
-  .typing-indicator span:nth-child(1) {
-    animation-delay: -0.32s;
-  }
-  
-  .typing-indicator span:nth-child(2) {
-    animation-delay: -0.16s;
-  }
-  
-  @keyframes typing-bounce {
-    0%, 80%, 100% {
-      transform: scale(0.8);
-      opacity: 0.5;
-    }
-    40% {
-      transform: scale(1.2);
-      opacity: 1;
-    }
-  }
-  
-  /* Mobile optimization */
-  @media (max-width: 768px) {
-    .chat-page-layout {
-      grid-template-columns: 1fr;
-      gap: 12px;
-      margin-top: 12px;
-    }
-    .virtual-expert-sidebar {
-      position: static;
-      top: auto;
-    }
-    .chat-container { 
-      max-height: calc(100vh - 100px);
-    }
-    .virtual-expert-panel--sidebar {
-      padding: 14px;
-    }
-    .expert-avatar {
-      height: 380px;
-    }
-    .expert-3d-canvas,
-    .expert-fallback {
-      width: 100%;
-      height: 100%;
-    }
-    .expert-svg {
-      width: 320px;
-      height: 320px;
-    }
-    .expert-title {
-      font-size: 1rem;
-    }
-    .expert-subtitle {
-      font-size: 0.88rem;
-      margin-bottom: 6px;
-    }
-    #chat-window {
-      max-height: calc(100vh - 250px);
-      padding: 15px;
-    }
-    .message {
-      max-width: 90%;
-    }
-    .suggestion-bubble {
-      font-size: 0.85em;
-      padding: 5px 10px;
-    }
-    #chat-input {
-      font-size: 16px; /* Prevent zoom on iOS */
-    }
-  }
-</style>
-
-  <h1 style="margin-top:18px;">Hỏi đáp các thông tin về cà chua và bệnh trên lá cà chua</h1>
-
-  <main style="margin-top:18px">
-    <div class="chat-page-layout">
-      <div class="chat-main-column">
-        <div class="chat-container">
-          <div id="chat-window">
-            <!-- Tin nhắn sẽ được thêm vào đây bằng JavaScript -->
-          </div>
-
-          <div class="suggestion-bubbles" id="suggestion-bubbles">
-            <div class="suggestion-bubble" onclick="askSuggestion('Triệu chứng bệnh sớm là gì?')">Triệu chứng bệnh sớm?</div>
-            <div class="suggestion-bubble" onclick="askSuggestion('Cách phòng ngừa virus xoắn lá?')">Phòng ngừa virus xoắn lá?</div>
-            <div class="suggestion-bubble" onclick="askSuggestion('Lá cà chua khỏe mạnh trông như thế nào?')">Lá khỏe mạnh?</div>
-            <div class="suggestion-bubble" onclick="askSuggestion('Sâu bệnh thường gặp?')">Sâu bệnh thường gặp?</div>
-            <div class="suggestion-bubble" onclick="askSuggestion('Cách bón phân cho cà chua?')">Cách bón phân?</div>
-          </div>
-
-          <div id="chat-input-area">
-            <button id="voice-btn" class="voice-btn" title="Nhấn để nói (hoặc giữ phím Space)">🎤</button>
-            <input id="chat-input" type="text" placeholder="Nhập câu hỏi hoặc nhấn 🎤 để nói..." style="flex:1;padding:10px;border-radius:6px;border:1px solid #ddd">
-            <button id="speaker-btn" class="speaker-btn" title="Bật/tắt đọc câu trả lời">🔊</button>
-            <button id="chat-send" class="btn">Gửi</button>
-          </div>
-        </div>
+<main class="tomato-chat">
+  <header class="chat-page-header">
+    <h1>Hỏi đáp cùng Tomato AI</h1>
+    <p>Tìm hiểu bệnh trên lá cà chua và cách chăm sóc cây.</p>
+  </header>
+
+  <div class="chat-page-layout">
+    <section class="chat-container" aria-labelledby="conversation-title">
+      <div class="chat-panel-header">
+        <span class="chat-panel-icon" aria-hidden="true"></span>
+        <h2 id="conversation-title">Cuộc trò chuyện</h2>
+      </div>
+      <div id="chat-window" role="log" aria-labelledby="conversation-title"></div>
+
+      <div class="suggestion-bubbles" id="suggestion-bubbles" role="group" aria-label="Câu hỏi gợi ý">
+        <button type="button" class="suggestion-bubble" data-question="Triệu chứng bệnh sớm là gì?">Triệu chứng bệnh sớm?</button>
+        <button type="button" class="suggestion-bubble" data-question="Cách phòng ngừa virus xoắn lá?">Phòng ngừa virus xoắn lá?</button>
+        <button type="button" class="suggestion-bubble" data-question="Cách điều trị và phòng ngừa bệnh này?">Hỏi cách điều trị</button>
+        <button type="button" class="suggestion-bubble" data-question="Lá cà chua khỏe mạnh trông như thế nào?">Lá khỏe mạnh?</button>
+        <button type="button" class="suggestion-bubble" data-question="Sâu bệnh thường gặp?">Sâu bệnh thường gặp?</button>
+        <button type="button" class="suggestion-bubble" data-question="Cách bón phân cho cà chua?">Cách bón phân?</button>
       </div>
 
-      <aside class="virtual-expert-sidebar">
-        <div class="virtual-expert-panel virtual-expert-panel--sidebar">
-          <div class="expert-avatar">
-            <div id="expert-3d-canvas" class="expert-3d-canvas" aria-label="Chuyên gia cà chua 3D"></div>
-            <div id="expert-fallback" class="expert-fallback" aria-hidden="true">
-              <img id="expert-custom-image" class="expert-custom-image hidden" alt="Nhân vật chuyên gia tùy chỉnh">
-              <svg id="expert-svg" class="expert-svg" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-label="Chuyên gia cà chua ảo" shape-rendering="crispEdges">
-                <!-- Nền -->
-                <rect x="0" y="0" width="120" height="120" fill="#f3faf3"></rect>
-                
-                <!-- Đầu tròn đỏ -->
-                <circle cx="60" cy="55" r="42" fill="#d9392f"></circle>
-                
-                <!-- Cuống xanh (stem) ở trên -->
-                <rect x="56" y="10" width="8" height="12" fill="#2e7d32"></rect>
-                
-                <!-- Lá 1 (trái) -->
-                <polygon points="45,15 42,10 48,18" fill="#3fa348"></polygon>
-                
-                <!-- Lá 2 (phải) -->
-                <polygon points="75,15 78,10 72,18" fill="#3fa348"></polygon>
-                
-                <!-- Lá 3 (trên) -->
-                <polygon points="60,8 58,5 65,8" fill="#3fa348"></polygon>
-                
-                <!-- Mắt trái -->
-                <circle cx="45" cy="47" r="5" fill="#1f2937"></circle>
-                
-                <!-- Mắt phải -->
-                <circle cx="75" cy="47" r="5" fill="#1f2937"></circle>
-                
-                <!-- Miệng (ellipse để có thể animate) -->
-                <ellipse id="expert-mouth" cx="60" cy="67" rx="8" ry="3" fill="#8f2f2f"></ellipse>
-              </svg>
-            </div>
-          </div>
-          <div class="expert-status-wrap">
-            <h3 class="expert-title">Chuyên gia cà chua thực tế ảo</h3>
-            <p class="expert-subtitle">Trả lời ở bên phải, to, rõ và có thể giao tiếp bằng giọng nói</p>
-            <div class="expert-state">
-              <span id="state-dot" class="state-dot idle"></span>
-              <span id="state-text">Đang chờ câu hỏi</span>
-            </div>
-            <div class="expert-actions" style="margin-top:12px;">
-              <button class="expert-action-btn" type="button" onclick="askSuggestion('Triệu chứng bệnh sớm là gì?')">Hỏi triệu chứng</button>
-              <button class="expert-action-btn" type="button" onclick="askSuggestion('Cách điều trị và phòng ngừa bệnh này?')">Hỏi điều trị</button>
-              <button class="expert-action-btn" type="button" onclick="askSuggestion('Lá cà chua khỏe mạnh trông như thế nào?')">Xem lá khỏe</button>
-              <button class="expert-action-btn" type="button" onclick="askSuggestion('Chào bạn')">Chào nhân viên</button>
-            </div>
-          </div>
-        </div>
-      </aside>
-    </div>
-  </main>
+      <form id="chat-input-area">
+        <button type="button" id="voice-btn" class="voice-btn" aria-label="Nhập bằng giọng nói" title="Nhấn để nói (hoặc giữ phím Space)" aria-pressed="false"></button>
+        <input id="chat-input" type="text" aria-label="Câu hỏi của bạn" placeholder="Nhập câu hỏi của bạn…" autocomplete="off">
+        <button type="button" id="speaker-btn" class="speaker-btn" aria-label="Đọc tự động" aria-pressed="true"><span aria-hidden="true"></span></button>
+        <button type="submit" id="chat-send">Gửi <span aria-hidden="true">↑</span></button>
+      </form>
+    </section>
+
+    <aside class="virtual-expert-sidebar" aria-labelledby="expert-title" data-expert-state="idle">
+      <div class="expert-header">
+        <h2 id="expert-title">Nhân viên Tomato AI</h2>
+        <p class="expert-state" role="status"><span id="state-text">Đang chờ câu hỏi</span></p>
+      </div>
+
+      <button type="button" class="expert-avatar" aria-label="Chọc nhột nhân viên Tomato AI">
+        <span class="expert-backdrop" aria-hidden="true"></span>
+        <span class="expert-platform" aria-hidden="true"></span>
+        <span class="expert-model" aria-hidden="true" hidden></span>
+        <span class="mascot-frame" aria-hidden="true">
+          <span class="mascot-shadow"></span>
+          <span class="mascot">
+            <span class="mascot-shoe mascot-shoe--left"></span>
+            <span class="mascot-shoe mascot-shoe--right"></span>
+            <span class="mascot-arm mascot-arm--left"></span>
+            <span class="mascot-arm mascot-arm--right"></span>
+            <span class="mascot-uniform"><span class="mascot-badge"></span></span>
+            <span class="mascot-head">
+              <span class="mascot-headband"></span>
+              <span class="mascot-fruit">
+                <span class="mascot-brow mascot-brow--left"></span>
+                <span class="mascot-brow mascot-brow--right"></span>
+                <span class="mascot-eye mascot-eye--left"><span class="mascot-pupil"></span></span>
+                <span class="mascot-eye mascot-eye--right"><span class="mascot-pupil"></span></span>
+                <span class="mascot-squint mascot-squint--left"></span>
+                <span class="mascot-squint mascot-squint--right"></span>
+                <span class="mascot-cheek mascot-cheek--left"></span>
+                <span class="mascot-cheek mascot-cheek--right"></span>
+                <span class="mascot-mouth"></span>
+                <span class="mascot-mouth mascot-mouth--voice"></span>
+                <span class="mascot-mouth mascot-mouth--laugh"></span>
+              </span>
+              <span class="mascot-stem"></span>
+              <span class="mascot-leaf mascot-leaf--left"></span>
+              <span class="mascot-leaf mascot-leaf--right"></span>
+              <span class="mascot-leaf mascot-leaf--front"></span>
+              <span class="mascot-earcup mascot-earcup--left"></span>
+              <span class="mascot-earcup mascot-earcup--right"></span>
+              <span class="mascot-mic"></span>
+            </span>
+          </span>
+        </span>
+        <span class="expert-thought" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="expert-laugh" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span class="expert-touch-hint" aria-hidden="true">Chạm thử xem</span>
+      </button>
+
+      <button type="button" class="expert-greet" data-question="Chào bạn">Chào Tomato AI <span aria-hidden="true">↗</span></button>
+    </aside>
+  </div>
+</main>
 {% endblock %}
 
 {% block scripts %}
-<!-- Marked.js for Markdown rendering -->
 <script src="https://cdn.jsdelivr.net/npm/marked@11.0.0/marked.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.161.0/examples/js/loaders/GLTFLoader.js"></script>
 <script>
   const chatWindow = document.getElementById('chat-window');
   const input = document.getElementById('chat-input');
   const btn = document.getElementById('chat-send');
   const voiceBtn = document.getElementById('voice-btn');
   const speakerBtn = document.getElementById('speaker-btn');
-  const expertAvatar = document.querySelector('.expert-avatar');
-  const expert3DCanvas = document.getElementById('expert-3d-canvas');
-  const expertFallback = document.getElementById('expert-fallback');
-  const expertSvg = document.getElementById('expert-svg');
-  const expertCustomImage = document.getElementById('expert-custom-image');
-  const expertMouth = document.getElementById('expert-mouth');
-  const stateDot = document.getElementById('state-dot');
+  const expertPanel = document.querySelector('.virtual-expert-sidebar');
+  const expertAvatar = expertPanel.querySelector('.expert-avatar');
+  const expertModel = expertPanel.querySelector('.expert-model');
+  const touchHint = expertPanel.querySelector('.expert-touch-hint');
   const stateText = document.getElementById('state-text');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  const BOT_AVATAR = "{{ url_for('static', filename='images/bot.png') }}";
-  const USER_AVATAR = "{{ url_for('static', filename='images/avatar.jpg') }}";
-  const TTS_API_URL = "{{ url_for('api_tts') }}";
-  const EXPERT_MODEL_URL = {{ expert_avatar_model_url|default('', true)|tojson|safe }};
-  const EXPERT_POSTER_URL = {{ expert_avatar_poster_url|default('', true)|tojson|safe }};
+  const USER_AVATAR = {{ url_for('static', filename='images/avatar.jpg')|tojson }};
+  const TTS_API_URL = {{ url_for('api_tts')|tojson }};
+  const EXPERT_MODEL_URL = {{ expert_avatar_model_url|default('', true)|tojson }};
+  const EXPERT_POSTER_URL = {{ expert_avatar_poster_url|default('', true)|tojson }};
+  const expertLabels = {
+    idle: 'Đang chờ câu hỏi',
+    greeting: 'Xin chào bạn!',
+    listening: 'Đang lắng nghe',
+    thinking: 'Đang suy nghĩ',
+    speaking: 'Đang trả lời bằng giọng nói',
+    laughing: 'Nhột quá!'
+  };
 
-  // Voice recognition setup
+  let expertState = 'idle';
+  let tickleTimer = null;
+  let greetingTimer = null;
+  let lookX = 0;
+  let lookY = 0;
+  let speechLevel = 0;
   let recognition = null;
   let isRecording = false;
-  let autoSpeakEnabled = localStorage.getItem('autoSpeak') !== 'false'; // Default: enabled
-  let speechSynthesis = window.speechSynthesis;
-  let currentUtterance = null;
+  let autoSpeakEnabled = localStorage.getItem('autoSpeak') !== 'false';
+  const speechSynthesis = window.speechSynthesis;
+  let speechRequest = 0;
   let lipSyncTimer = null;
   let lipSyncRaf = null;
-  let speechLevel = 0;
   let ttsAudio = null;
   let audioContext = null;
   let analyserNode = null;
   let analyserData = null;
   let mediaElementSource = null;
   let ttsObjectUrl = null;
-  let expert3D = {
-    enabled: false,
-    renderer: null,
-    camera: null,
-    scene: null,
-    mixer: null,
-    clock: null,
-    group: null,
-    model: null,
-    head: null,
-    jaw: null,
-    mouth: null,
-    leftEye: null,
-    rightEye: null,
-    leftArm: null,
-    rightArm: null,
-    actions: {},
-    activeActionKey: '',
-    baseJawRotationX: 0,
-    state: 'idle',
-    motionProfile: {
-      intensity: 1,
-      sway: 1,
-      bounce: 1,
-      arm: 1,
-      nod: 1
-    },
-    lookTarget: { x: 0, y: 0 },
-    hoverActive: false,
-    laughUntil: 0,
-    laughResetTimer: null,
-    rafId: null,
-    resizeObserver: null
-  };
 
-  function updateMotionProfile(text) {
-    const words = (text || '').trim().split(/\s+/).filter(Boolean).length;
-    const exclamations = ((text || '').match(/[!！]/g) || []).length;
-    const questions = ((text || '').match(/[?？]/g) || []).length;
-    const commas = ((text || '').match(/[,;:]/g) || []).length;
-
-    const shortReply = words <= 12;
-    const longReply = words >= 50;
-
-    const intensity = shortReply ? 1.35 : longReply ? 0.85 : 1.0;
-    const sway = longReply ? 0.75 : 1.0 + Math.min(0.18, commas * 0.03);
-    const bounce = shortReply ? 1.25 : 1.0;
-    const arm = 1.0 + Math.min(0.45, exclamations * 0.12 + questions * 0.05);
-    const nod = shortReply ? 1.3 : 1.0;
-
-    expert3D.motionProfile = { intensity, sway, bounce, arm, nod };
+  function renderExpertState() {
+    const state = tickleTimer === null ? expertState : 'laughing';
+    if (expertPanel.dataset.expertState === state) return;
+    expertPanel.dataset.expertState = state;
+    stateText.textContent = expertLabels[state];
+    touchHint.textContent = state === 'laughing' ? 'Ha ha, nhột quá!' : 'Chạm thử xem';
   }
 
-  function setHoverLookFromClient(clientX, clientY) {
-    if (!expertAvatar) return;
+  function setExpertState(state) {
+    clearTimeout(greetingTimer);
+    expertState = state;
+    if (state === 'greeting') {
+      greetingTimer = setTimeout(() => setExpertState('idle'), 2200);
+    }
+    renderExpertState();
+  }
+
+  expertAvatar.addEventListener('click', () => {
+    clearTimeout(tickleTimer);
+    tickleTimer = setTimeout(() => {
+      tickleTimer = null;
+      renderExpertState();
+    }, 1600);
+    renderExpertState();
+  });
+
+  expertAvatar.addEventListener('pointermove', event => {
+    if (event.pointerType === 'touch' || reduceMotion.matches) return;
     const rect = expertAvatar.getBoundingClientRect();
-    const x = ((clientX - rect.left) / rect.width) * 2 - 1;
-    const y = ((clientY - rect.top) / rect.height) * 2 - 1;
-    expert3D.lookTarget = {
-      x: Math.max(-1, Math.min(1, x)),
-      y: Math.max(-1, Math.min(1, y))
-    };
-    expert3D.hoverActive = true;
-    if (expertSvg) {
-      expertSvg.classList.add('hover-active');
-      const tx = expert3D.lookTarget.x * 7;
-      const ty = expert3D.lookTarget.y * 5;
-      const rot = expert3D.lookTarget.x * 6;
-      expertSvg.style.transform = `translate(${tx}px, ${ty}px) rotate(${rot}deg)`;
-    }
-  }
+    lookX = (event.clientX - rect.left) / rect.width * 2 - 1;
+    lookY = (event.clientY - rect.top) / rect.height * 2 - 1;
+    expertAvatar.style.setProperty('--eye-x', `${lookX * 24}%`);
+    expertAvatar.style.setProperty('--eye-y', `${lookY * 17}%`);
+  });
 
-  function setHoverLookFromPointer(event) {
-    if (!event) return;
-    setHoverLookFromClient(event.clientX, event.clientY);
-  }
+  expertAvatar.addEventListener('pointerleave', () => {
+    lookX = 0;
+    lookY = 0;
+    expertAvatar.style.removeProperty('--eye-x');
+    expertAvatar.style.removeProperty('--eye-y');
+  });
 
-  function handleGlobalPointerMove(event) {
-    if (!expertAvatar || !event) return;
-    const rect = expertAvatar.getBoundingClientRect();
-    const inside = event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom;
-
-    if (inside) {
-      setHoverLookFromClient(event.clientX, event.clientY);
-    } else if (expert3D.hoverActive) {
-      clearHoverLook();
-    }
-  }
-
-  function clearHoverLook() {
-    expert3D.hoverActive = false;
-    expert3D.lookTarget = { x: 0, y: 0 };
-    if (expertSvg) {
-      expertSvg.classList.remove('hover-active');
-      expertSvg.style.transform = '';
-    }
-  }
-
-  function initExpertInteractions() {
-    if (!expertAvatar) return;
-    expertAvatar.addEventListener('pointermove', setHoverLookFromPointer);
-    expertAvatar.addEventListener('pointerleave', clearHoverLook);
-    expertAvatar.addEventListener('click', triggerLaughReaction);
-    window.addEventListener('pointermove', handleGlobalPointerMove, { passive: true });
-  }
-
-  function setupExpertFallbackVisual() {
-    if (!expertCustomImage || !expertSvg) return;
-
-    const posterUrl = (EXPERT_POSTER_URL || '').trim();
-    if (posterUrl) {
-      expertCustomImage.src = posterUrl;
-      expertCustomImage.classList.remove('hidden');
-      expertSvg.classList.add('hidden');
-      return;
-    }
-
-    expertCustomImage.removeAttribute('src');
-    expertCustomImage.classList.add('hidden');
-    expertSvg.classList.remove('hidden');
-  }
-
-  function assignExpertModelNodes(modelRoot) {
-    if (!modelRoot || !window.THREE) return;
-
-    let head = null;
-    let jaw = null;
-    let mouth = null;
-    let leftEye = null;
-    let rightEye = null;
-    let leftArm = null;
-    let rightArm = null;
-
-    modelRoot.traverse((node) => {
-      if (!node || !node.isObject3D) return;
-      const n = (node.name || '').toLowerCase();
-
-      if (!head && (n.includes('head') || n.includes('face'))) head = node;
-      if (!jaw && n.includes('jaw')) jaw = node;
-      if (!mouth && (n.includes('mouth') || n.includes('lip'))) mouth = node;
-      if (!leftEye && (n.includes('lefteye') || n.includes('eye_l') || n.includes('eye.l'))) leftEye = node;
-      if (!rightEye && (n.includes('righteye') || n.includes('eye_r') || n.includes('eye.r'))) rightEye = node;
-      if (!leftArm && (n.includes('leftarm') || n.includes('arm_l') || n.includes('arm.l'))) leftArm = node;
-      if (!rightArm && (n.includes('rightarm') || n.includes('arm_r') || n.includes('arm.r'))) rightArm = node;
-    });
-
-    expert3D.head = head;
-    expert3D.jaw = jaw;
-    expert3D.mouth = mouth;
-    expert3D.leftEye = leftEye;
-    expert3D.rightEye = rightEye;
-    expert3D.leftArm = leftArm;
-    expert3D.rightArm = rightArm;
-    expert3D.body = null;
-
-    if (expert3D.jaw) {
-      expert3D.baseJawRotationX = expert3D.jaw.rotation ? expert3D.jaw.rotation.x : 0;
-    }
-  }
-
-  function normalizeModelToExpertFrame(modelRoot) {
-    const { Box3, Vector3 } = window.THREE;
-    const box = new Box3().setFromObject(modelRoot);
-    const size = box.getSize(new Vector3());
-    const center = box.getCenter(new Vector3());
-    const maxDim = Math.max(size.x, size.y, size.z) || 1;
-
-    modelRoot.position.sub(center);
-    const uniformScale = 2.7 / maxDim;
-    modelRoot.scale.setScalar(uniformScale);
-    modelRoot.position.y -= 0.45;
-  }
-
-  function loadExternalExpertModel(root) {
-    const modelUrl = (EXPERT_MODEL_URL || '').trim();
-    if (!modelUrl || !window.THREE || !window.THREE.GLTFLoader) {
-      return Promise.resolve(false);
-    }
-
-    return new Promise((resolve, reject) => {
-      const loader = new window.THREE.GLTFLoader();
-      loader.load(
-        modelUrl,
-        (gltf) => {
-          const sceneModel = gltf?.scene || (gltf?.scenes && gltf.scenes[0]);
-          if (!sceneModel) {
-            reject(new Error('GLB không có scene hợp lệ'));
-            return;
-          }
-
-          while (root.children.length) {
-            root.remove(root.children[0]);
-          }
-
-          sceneModel.position.set(0, 0, 0);
-          sceneModel.rotation.set(0, 0, 0);
-          normalizeModelToExpertFrame(sceneModel);
-          root.add(sceneModel);
-
-          expert3D.model = sceneModel;
-          assignExpertModelNodes(sceneModel);
-          resolve(true);
-        },
-        undefined,
-        (error) => reject(error)
-      );
-    });
-  }
-
-  function triggerLaughReaction() {
-    const now = performance.now();
-    expert3D.laughUntil = now + 1800;
-    if (expert3D.laughResetTimer) {
-      clearTimeout(expert3D.laughResetTimer);
-    }
-    expert3D.motionProfile = {
-      intensity: 1.8,
-      sway: 1.2,
-      bounce: 1.8,
-      arm: 1.25,
-      nod: 1.6
-    };
-    setExpertState('speaking', 'Nhột quá, đang cười');
-    if (expertSvg) {
-      expertSvg.classList.remove('action-idle', 'action-greeting', 'action-listening', 'action-thinking', 'action-speaking');
-      expertSvg.classList.add('action-laughing');
-    }
-    expert3D.laughResetTimer = setTimeout(() => {
-      if (expertSvg) {
-        expertSvg.classList.remove('action-laughing');
-      }
-      stopLipSync();
-      setExpertState('idle', 'Đang chờ câu hỏi');
-      expert3D.motionProfile = {
-        intensity: 1,
-        sway: 1,
-        bounce: 1,
-        arm: 1,
-        nod: 1
+  async function initCustomExpert() {
+    if (EXPERT_POSTER_URL) {
+      const poster = new Image();
+      poster.alt = '';
+      poster.onload = () => {
+        if (expertModel.querySelector('canvas')) return;
+        expertModel.replaceChildren(poster);
+        expertModel.hidden = false;
       };
-      expert3D.laughResetTimer = null;
-    }, 1800);
-  }
-
-  function buildProceduralExpert(root, threeRef) {
-    const { SphereGeometry, MeshStandardMaterial, Mesh, CylinderGeometry, BoxGeometry, ConeGeometry,
-      PlaneGeometry, TorusGeometry, DoubleSide } = threeRef;
-
-    const headMat = new MeshStandardMaterial({ color: 0xd63b31, roughness: 0.72, metalness: 0.02 });
-    const eyeMat = new MeshStandardMaterial({ color: 0x1f2937, roughness: 0.45, metalness: 0.06 });
-    const mouthMat = new MeshStandardMaterial({ color: 0x8f2f2f, roughness: 0.75, metalness: 0.0 });
-
-    root.scale.set(1.58, 1.58, 1.58);
-
-    // 圆形头部
-    const head = new Mesh(new SphereGeometry(0.9, 32, 32), headMat);
-    head.position.y = 0;
-    root.add(head);
-
-    // 眼睛
-    const eyeGeo = new SphereGeometry(0.08, 16, 16);
-    const leftEye = new Mesh(eyeGeo, eyeMat);
-    leftEye.position.set(-0.26, 0.14, 0.78);
-    root.add(leftEye);
-    const rightEye = new Mesh(eyeGeo, eyeMat);
-    rightEye.position.set(0.26, 0.14, 0.78);
-    root.add(rightEye);
-
-    // 简化的嘴巴 - 使用椭圆柱体
-    // 嘴巴使用两个球体来形成可以动的嘴型
-    const mouthOpen = new CylinderGeometry(0.15, 0.15, 0.08, 12, 2);
-    const mouth = new Mesh(mouthOpen, mouthMat);
-    mouth.position.set(0, -0.22, 0.82);
-    mouth.rotation.x = Math.PI / 2;
-    mouth.scale.y = 0.5; // 初始关闭状态
-    mouth.userData.isAnimated = true;
-    root.add(mouth);
-
-    expert3D.head = head;
-    expert3D.body = null;
-    expert3D.mouth = mouth;
-    expert3D.leftEye = leftEye;
-    expert3D.rightEye = rightEye;
-    expert3D.leftArm = null;
-    expert3D.rightArm = null;
-  }
-
-  function addGeneratedClipIfMissing(threeRef, key, targetNode, axis, baseValue, amplitude) {
-    if (!targetNode || !targetNode.name || expert3D.actions[key]) return;
-    const times = [0, 0.18, 0.36, 0.54, 0.72];
-    const values = [
-      baseValue,
-      baseValue + amplitude,
-      baseValue - amplitude * 0.45,
-      baseValue + amplitude * 0.8,
-      baseValue
-    ];
-    const track = new threeRef.NumberKeyframeTrack(`${targetNode.name}.rotation[${axis}]`, times, values);
-    const clip = new threeRef.AnimationClip(`Generated${key}`, 0.72, [track]);
-    const action = expert3D.mixer.clipAction(clip);
-    action.loop = threeRef.LoopRepeat;
-    action.clampWhenFinished = false;
-    expert3D.actions[key] = action;
-  }
-
-  function play3DActionForState(state) {
-    if (!expert3D.mixer || !expert3D.actions) return;
-    const stateToAction = {
-      idle: 'idle',
-      listening: 'idle',
-      thinking: 'idle',
-      greeting: 'wave',
-      speaking: 'talk'
-    };
-    const desiredKey = stateToAction[state] || 'idle';
-    const fallbackKey = expert3D.actions.idle ? 'idle' : Object.keys(expert3D.actions)[0];
-    const nextKey = expert3D.actions[desiredKey] ? desiredKey : fallbackKey;
-
-    if (!nextKey || nextKey === expert3D.activeActionKey) return;
-
-    const nextAction = expert3D.actions[nextKey];
-    const prevAction = expert3D.actions[expert3D.activeActionKey];
-    if (nextAction) {
-      nextAction.enabled = true;
-      nextAction.reset();
-      nextAction.setEffectiveWeight(1);
-      nextAction.setEffectiveTimeScale(1);
-      nextAction.fadeIn(0.18);
-      nextAction.play();
+      poster.src = EXPERT_POSTER_URL;
     }
-    if (prevAction && prevAction !== nextAction) {
-      prevAction.fadeOut(0.18);
-    }
-    expert3D.activeActionKey = nextKey;
-  }
 
-  function initExpert3D() {
-    if (!window.THREE || !expert3DCanvas) return;
+    if (!EXPERT_MODEL_URL) return;
     try {
-      const { Scene, PerspectiveCamera, WebGLRenderer, AmbientLight, DirectionalLight, Group,
-        Clock } = window.THREE;
+      const [THREE, { GLTFLoader }] = await Promise.all([
+        import('three'),
+        import('https://cdn.jsdelivr.net/npm/three@0.161.0/examples/jsm/loaders/GLTFLoader.js')
+      ]);
+      const { scene: model } = await new GLTFLoader().loadAsync(EXPERT_MODEL_URL);
+      const bounds = new THREE.Box3().setFromObject(model);
+      const size = bounds.getSize(new THREE.Vector3());
+      const scale = 2.3 / (Math.max(size.x, size.y, size.z) || 1);
+      const root = new THREE.Group();
+      root.add(model);
+      root.scale.setScalar(scale);
+      model.position.sub(bounds.getCenter(new THREE.Vector3()));
 
-      const scene = new Scene();
-      const camera = new PerspectiveCamera(36, 1, 0.1, 100);
-      camera.position.set(0, 0.18, 4.6);
+      const scene = new THREE.Scene();
+      scene.add(root, new THREE.HemisphereLight(0xfff5df, 0x758979, 2.1));
+      const key = new THREE.DirectionalLight(0xfff2db, 2);
+      key.position.set(3, 5, 4);
+      scene.add(key);
 
-      const renderer = new WebGLRenderer({ antialias: true, alpha: true });
+      const camera = new THREE.PerspectiveCamera(37, 1, 0.1, 75);
+      camera.position.set(0, 0.1, 4.8);
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.setSize(expert3DCanvas.clientWidth || 118, expert3DCanvas.clientHeight || 118);
-      expert3DCanvas.appendChild(renderer.domElement);
+      expertModel.replaceChildren(renderer.domElement);
+      expertModel.hidden = false;
 
-      const ambient = new AmbientLight(0xffffff, 0.9);
-      scene.add(ambient);
-      const keyLight = new DirectionalLight(0xffffff, 0.7);
-      keyLight.position.set(3, 4, 5);
-      scene.add(keyLight);
-
-      const root = new Group();
-      root.position.y = -0.95;
-      scene.add(root);
-
-      setupExpertFallbackVisual();
-
-      expert3D.enabled = true;
-      expert3D.renderer = renderer;
-      expert3D.camera = camera;
-      expert3D.scene = scene;
-      expert3D.clock = new Clock();
-      expert3D.mixer = null;
-      expert3D.group = root;
-      expert3D.model = null;
-      expert3D.actions = {};
-      expert3D.activeActionKey = '';
-      expert3D.jaw = null;
-      expert3D.baseJawRotationX = 0;
-
-      const buildLocalExpert = () => {
-        buildProceduralExpert(root, window.THREE);
-        expert3D.model = null;
-        if (expertFallback) {
-          expertFallback.classList.add('hidden');
-        }
+      const resize = () => {
+        camera.aspect = expertModel.clientWidth / expertModel.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(expertModel.clientWidth, expertModel.clientHeight);
       };
+      const observer = new ResizeObserver(resize);
+      observer.observe(expertModel);
+      resize();
 
-      const modelUrl = (EXPERT_MODEL_URL || '').trim();
-      if (modelUrl && window.THREE.GLTFLoader) {
-        loadExternalExpertModel(root)
-          .then((loaded) => {
-            if (loaded && expertFallback) {
-              expertFallback.classList.add('hidden');
-            } else {
-              buildLocalExpert();
-            }
-          })
-          .catch((error) => {
-            console.warn('Load external expert model failed, use local model:', error);
-            buildLocalExpert();
-          });
-      } else {
-        buildLocalExpert();
+      let jaw;
+      model.traverse(node => {
+        if (!jaw && /jaw/i.test(node.name)) jaw = node;
+      });
+      const jawRest = jaw?.rotation.x || 0;
+      let raf;
+      function render(time) {
+        const state = expertPanel.dataset.expertState;
+        const still = reduceMotion.matches;
+        const seconds = time / 1000;
+        const laugh = !still && state === 'laughing';
+        root.position.y = still ? 0 : laugh ? Math.abs(Math.sin(seconds * 16)) * .16 : Math.sin(seconds * 1.8) * .025;
+        root.rotation.y = still ? 0 : lookX * .2;
+        root.rotation.x = still ? 0 : -lookY * .12;
+        root.rotation.z = laugh ? Math.sin(seconds * 18) * .13 : state === 'thinking' ? .1 : 0;
+        if (jaw) jaw.rotation.x = jawRest + (state === 'laughing' ? .33 : state === 'speaking' ? speechLevel * .22 : 0);
+        renderer.render(scene, camera);
+        raf = requestAnimationFrame(render);
       }
-
-      const renderLoop = () => {
-        if (!expert3D.enabled) return;
-        const t = performance.now() * 0.001;
-        const now = performance.now();
-        let bob = Math.sin(t * 2.0) * 0.02;
-        let tilt = 0;
-        const isLaughing = now < expert3D.laughUntil;
-
-        // 简化的头部动画 - 只根据状态调整呼吸和倾斜
-        if (isLaughing) {
-          bob += Math.sin(t * 22.0) * 0.045;
-          tilt = Math.sin(t * 16.0) * 0.14;
-        } else if (expert3D.state === 'listening') {
-          tilt = Math.sin(t * 6.0) * 0.06;
-          bob += 0.03;
-        } else if (expert3D.state === 'thinking') {
-          tilt = Math.sin(t * 2.2) * 0.12;
-        } else if (expert3D.state === 'speaking') {
-          bob += Math.sin(t * 7.5) * 0.03;
-          const motion = expert3D.motionProfile || { intensity: 1, bounce: 1, nod: 1 };
-          bob += Math.sin(t * 9.0) * 0.01 * motion.bounce;
-        } else if (expert3D.state === 'greeting') {
-          bob += 0.015;
-        }
-
-        // 简化的头部动画 - 只有呼吸和眨眼
-        expert3D.group.position.y = bob;
-        expert3D.group.position.x = Math.sin(t * 1.8) * 0.025;
-        expert3D.group.rotation.z = tilt;
-
-        // 头部看向和点头动画
-        if (expert3D.head) {
-          const motion = expert3D.motionProfile || { intensity: 1, sway: 1, bounce: 1, arm: 1, nod: 1 };
-          const lookX = expert3D.hoverActive ? expert3D.lookTarget.x * 0.28 : Math.sin(t * 1.4) * 0.03;
-          const lookY = expert3D.hoverActive ? -expert3D.lookTarget.y * 0.2 : Math.sin(t * 1.1) * 0.02;
-          
-          // 根据状态的头部旋转
-          expert3D.head.rotation.x = Math.sin(t * 2.8) * 0.02 + lookY + 
-            (isLaughing ? Math.sin(t * 14.0) * 0.08 : 
-             expert3D.state === 'speaking' ? speechLevel * 0.06 * motion.nod : 0);
-          
-          expert3D.head.rotation.y = Math.sin(t * 2.4 * motion.sway) * 0.04 + lookX + 
-            (isLaughing ? Math.sin(t * 17.0) * 0.06 : 
-             expert3D.state === 'speaking' ? Math.sin(t * 6.4) * 0.02 : 0);
-        }
-
-        // 眼睛眨眼和笑脸动画
-        const blink = 0.85 + Math.max(0, Math.sin(t * 1.8)) * 0.15;
-        if (expert3D.leftEye) expert3D.leftEye.scale.y = isLaughing ? 0.55 : blink;
-        if (expert3D.rightEye) expert3D.rightEye.scale.y = isLaughing ? 0.55 : blink;
-        
-        // 嘴巴笑脸动画（唇形同步由 startLipSyncFromAudio 处理）
-        if (expert3D.mouth && isLaughing) {
-          expert3D.mouth.scale.x = 1.35;
-          expert3D.mouth.scale.y = 1.8;
-        }
-
-        expert3D.renderer.render(expert3D.scene, expert3D.camera);
-        expert3D.rafId = requestAnimationFrame(renderLoop);
-      };
-
-      renderLoop();
-
-      const resizeRenderer = () => {
-        if (!expert3D.enabled || !expert3DCanvas) return;
-        const width = expert3DCanvas.clientWidth || 118;
-        const height = expert3DCanvas.clientHeight || 118;
-        expert3D.camera.aspect = width / height;
-        expert3D.camera.updateProjectionMatrix();
-        expert3D.renderer.setSize(width, height);
-      };
-
-      if (window.ResizeObserver) {
-        expert3D.resizeObserver = new ResizeObserver(resizeRenderer);
-        expert3D.resizeObserver.observe(expert3DCanvas);
-      }
-      window.addEventListener('resize', resizeRenderer);
+      raf = requestAnimationFrame(render);
+      renderer.domElement.addEventListener('webglcontextlost', () => {
+        cancelAnimationFrame(raf);
+        observer.disconnect();
+        expertModel.hidden = true;
+        expertModel.replaceChildren();
+      }, { once: true });
     } catch (error) {
-      console.warn('3D avatar initialization failed, fallback to SVG:', error);
-      expert3D.enabled = false;
-      if (expertFallback) {
-        expertFallback.classList.remove('hidden');
-      }
+      console.warn('Không thể tải mô hình Tomato AI tùy chỉnh:', error);
     }
   }
 
-  function setExpertState(state, label) {
-    if (!expertSvg || !stateDot || !stateText) return;
-    expertSvg.classList.remove('action-idle', 'action-greeting', 'action-listening', 'action-thinking', 'action-speaking');
-    expertSvg.classList.add(`action-${state}`);
-    if (expert3D.enabled) {
-      expert3D.state = state;
-      play3DActionForState(state);
+  function setSpeechLevel(level) {
+    speechLevel = level;
+    if (!reduceMotion.matches) {
+      expertAvatar.style.setProperty('--mouth-open', (.26 + level * .74).toFixed(2));
     }
-    stateDot.className = `state-dot ${state}`;
-    stateText.textContent = label;
   }
 
   function stopLipSync() {
-    if (lipSyncRaf) {
-      cancelAnimationFrame(lipSyncRaf);
-      lipSyncRaf = null;
-    }
-    if (lipSyncTimer) {
-      clearInterval(lipSyncTimer);
-      lipSyncTimer = null;
-    }
-    if (expertMouth) {
-      expertMouth.setAttribute('rx', '8');
-      expertMouth.setAttribute('ry', '3');
-    }
-    speechLevel = 0;
+    if (lipSyncRaf !== null) cancelAnimationFrame(lipSyncRaf);
+    if (lipSyncTimer !== null) clearInterval(lipSyncTimer);
+    lipSyncRaf = null;
+    lipSyncTimer = null;
+    setSpeechLevel(0);
   }
 
   function startLipSyncFallback() {
-    if (!expertMouth) return;
     stopLipSync();
-    const frames = [
-      { rx: 6, ry: 3 },
-      { rx: 8, ry: 5 },
-      { rx: 10, ry: 4 }
-    ];
-    lipSyncTimer = setInterval(() => {
-      const frame = frames[Math.floor(Math.random() * frames.length)];
-      expertMouth.setAttribute('rx', String(frame.rx));
-      expertMouth.setAttribute('ry', String(frame.ry));
-      speechLevel = 0.25 + Math.random() * 0.75;
-    }, 120);
+    if (reduceMotion.matches) return;
+    lipSyncTimer = setInterval(() => setSpeechLevel(Math.random() * .82 + .12), 115);
   }
 
   function ensureAudioPipeline() {
@@ -1386,6 +331,7 @@
     }
 
     stopLipSync();
+    if (reduceMotion.matches) return;
 
     const render = () => {
       if (!analyserNode || !analyserData) return;
@@ -1399,23 +345,7 @@
 
       const rms = Math.sqrt(sum / analyserData.length);
       const normalized = Math.max(0, Math.min(1, (rms - 0.01) / 0.22));
-      speechLevel = normalized;
-
-      // 更新3D嘴巴的缩放
-      if (expert3D.mouth && expert3D.enabled) {
-        // 嘴巴从关闭(0.3)到打开(1.0)
-        const mouthScale = 0.3 + normalized * 0.7;
-        expert3D.mouth.scale.z = mouthScale;
-        expert3D.mouth.scale.y = mouthScale;
-      }
-
-      // Cập nhật miệng SVG để nhép theo âm thanh
-      if (expertMouth) {
-        const rx = 6 + normalized * 4;
-        const ry = 3 + normalized * 2;
-        expertMouth.setAttribute('rx', String(Math.round(rx * 10) / 10));
-        expertMouth.setAttribute('ry', String(Math.round(ry * 10) / 10));
-      }
+      setSpeechLevel(normalized);
 
       lipSyncRaf = requestAnimationFrame(render);
     };
@@ -1431,21 +361,20 @@
   }
 
   function stopCurrentSpeech() {
-    if (speechSynthesis) {
-      speechSynthesis.cancel();
-    }
-    currentUtterance = null;
-
+    speechRequest += 1;
+    speechSynthesis?.cancel();
     if (ttsAudio) {
+      ttsAudio.onplay = null;
+      ttsAudio.onended = null;
+      ttsAudio.onerror = null;
       ttsAudio.pause();
-      ttsAudio.currentTime = 0;
       ttsAudio.removeAttribute('src');
       ttsAudio.load();
     }
 
     cleanupTtsAudioUrl();
     stopLipSync();
-    setExpertState('idle', 'Đang chờ câu hỏi');
+    if (expertState === 'speaking') setExpertState('idle');
   }
 
   // Initialize speech recognition
@@ -1457,10 +386,10 @@
     recognition.interimResults = false;
 
     recognition.onresult = (event) => {
+      if (input.disabled) return;
       const transcript = event.results[0][0].transcript;
       input.value = transcript;
       stopRecording();
-      setExpertState('thinking', 'Đang phân tích câu hỏi');
     };
 
     recognition.onerror = (event) => {
@@ -1471,28 +400,19 @@
       } else if (event.error === 'not-allowed') {
         showToast('Vui lòng cho phép truy cập microphone.');
       }
-      setExpertState('idle', 'Đang chờ câu hỏi');
     };
 
     recognition.onend = () => {
       stopRecording();
     };
   } else {
-    voiceBtn.style.display = 'none';
-    console.warn('Speech recognition not supported');
+    voiceBtn.hidden = true;
   }
 
   // Update speaker button appearance
   function updateSpeakerButton() {
-    if (autoSpeakEnabled) {
-      speakerBtn.textContent = '🔊';
-      speakerBtn.title = 'Đang bật đọc tự động (nhấn để tắt)';
-      speakerBtn.classList.add('speaking');
-    } else {
-      speakerBtn.textContent = '🔇';
-      speakerBtn.title = 'Đang tắt đọc tự động (nhấn để bật)';
-      speakerBtn.classList.remove('speaking');
-    }
+    speakerBtn.setAttribute('aria-pressed', autoSpeakEnabled);
+    speakerBtn.title = autoSpeakEnabled ? 'Tắt đọc tự động' : 'Bật đọc tự động';
   }
   updateSpeakerButton();
 
@@ -1512,15 +432,16 @@
 
   // Start/stop recording
   function startRecording() {
-    if (!recognition) return;
+    if (!recognition || input.disabled) return;
     
+    stopCurrentSpeech();
     isRecording = true;
     voiceBtn.classList.add('recording');
-    voiceBtn.textContent = '⏹️';
+    voiceBtn.setAttribute('aria-pressed', 'true');
     voiceBtn.title = 'Đang nghe... (nhấn để dừng)';
     
     try {
-      setExpertState('listening', 'Đang lắng nghe bạn nói');
+      setExpertState('listening');
       recognition.start();
       showToast('Đang nghe... Hãy nói câu hỏi của bạn');
     } catch (e) {
@@ -1534,7 +455,7 @@
     
     isRecording = false;
     voiceBtn.classList.remove('recording');
-    voiceBtn.textContent = '🎤';
+    voiceBtn.setAttribute('aria-pressed', 'false');
     voiceBtn.title = 'Nhấn để nói (hoặc giữ phím Space)';
     
     try {
@@ -1542,7 +463,7 @@
     } catch (e) {
       console.error('Error stopping recognition:', e);
     }
-    setExpertState('idle', 'Đang chờ câu hỏi');
+    if (expertState === 'listening') setExpertState('idle');
   }
 
   voiceBtn.addEventListener('click', () => {
@@ -1556,7 +477,8 @@
   // Keyboard shortcut: Hold Space to record
   let spacePressed = false;
   document.addEventListener('keydown', (e) => {
-    if (e.code === 'Space' && !spacePressed && document.activeElement !== input && !isRecording) {
+    const interactive = e.target.closest('button, input, textarea, select, a, [role="button"], [role="link"], [contenteditable]');
+    if (e.code === 'Space' && recognition && !input.disabled && !spacePressed && !interactive && !isRecording) {
       spacePressed = true;
       e.preventDefault();
       startRecording();
@@ -1575,6 +497,7 @@
     if (!autoSpeakEnabled) return;
 
     stopCurrentSpeech();
+    const request = speechRequest;
 
     // Remove markdown and special characters for cleaner speech
     const cleanText = text
@@ -1585,7 +508,12 @@
       .replace(/`/g, '')
       .replace(/\n+/g, '. ');
 
-    updateMotionProfile(cleanText);
+    function finishSpeech() {
+      if (request !== speechRequest) return;
+      cleanupTtsAudioUrl();
+      stopLipSync();
+      if (expertState === 'speaking') setExpertState('idle');
+    }
 
     try {
       const response = await fetch(TTS_API_URL, {
@@ -1599,6 +527,7 @@
       }
 
       const audioBlob = await response.blob();
+      if (request !== speechRequest) return;
       if (!audioBlob || audioBlob.size === 0) {
         throw new Error('Empty TTS audio response');
       }
@@ -1608,85 +537,56 @@
       }
 
       await resumeAudioContextIfNeeded();
-      cleanupTtsAudioUrl();
+      if (request !== speechRequest) return;
       ttsObjectUrl = URL.createObjectURL(audioBlob);
 
       ttsAudio.onplay = () => {
-        setExpertState('speaking', 'Đang trả lời bằng giọng nói');
+        if (request !== speechRequest) return;
+        setExpertState('speaking');
         startLipSyncFromAudio();
       };
-
-      ttsAudio.onended = () => {
-        cleanupTtsAudioUrl();
-        stopLipSync();
-        setExpertState('idle', 'Đang chờ câu hỏi');
-      };
-
-      ttsAudio.onerror = () => {
-        cleanupTtsAudioUrl();
-        stopLipSync();
-        setExpertState('idle', 'Đang chờ câu hỏi');
-      };
+      ttsAudio.onended = finishSpeech;
+      ttsAudio.onerror = finishSpeech;
 
       ttsAudio.src = ttsObjectUrl;
       await ttsAudio.play();
       return;
     } catch (ttsError) {
+      if (request !== speechRequest) return;
+      finishSpeech();
       console.warn('Server TTS failed, fallback to browser speech:', ttsError);
     }
 
     if (!speechSynthesis) return;
 
-    currentUtterance = new SpeechSynthesisUtterance(cleanText);
-    currentUtterance.lang = 'vi-VN';
-    currentUtterance.rate = 0.9;
-    currentUtterance.pitch = 1;
+    const utterance = new SpeechSynthesisUtterance(cleanText);
+    utterance.lang = 'vi-VN';
+    utterance.rate = 0.9;
 
     const voices = speechSynthesis.getVoices();
     const viVoice = voices.find((voice) => voice.lang.startsWith('vi'));
     if (viVoice) {
-      currentUtterance.voice = viVoice;
+      utterance.voice = viVoice;
     }
 
-    currentUtterance.onstart = () => {
-      setExpertState('speaking', 'Đang trả lời bằng giọng nói');
+    utterance.onstart = () => {
+      if (request !== speechRequest) return;
+      setExpertState('speaking');
       startLipSyncFallback();
     };
-
-    currentUtterance.onend = () => {
-      stopLipSync();
-      setExpertState('idle', 'Đang chờ câu hỏi');
-    };
-
-    currentUtterance.onerror = () => {
-      stopLipSync();
-      setExpertState('idle', 'Đang chờ câu hỏi');
-    };
-
-    speechSynthesis.speak(currentUtterance);
+    utterance.onend = finishSpeech;
+    utterance.onerror = finishSpeech;
+    speechSynthesis.speak(utterance);
   }
 
   // Show toast notification
   function showToast(message) {
     const toast = document.createElement('div');
+    toast.className = 'chat-toast';
+    toast.setAttribute('role', 'status');
     toast.textContent = message;
-    toast.style.cssText = `
-      position: fixed;
-      top: 20px;
-      right: 20px;
-      background: rgba(0, 0, 0, 0.8);
-      color: white;
-      padding: 12px 20px;
-      border-radius: 8px;
-      z-index: 10000;
-      animation: slideIn 0.3s ease-out;
-    `;
-    document.body.appendChild(toast);
-    
-    setTimeout(() => {
-      toast.style.animation = 'slideOut 0.3s ease-out';
-      setTimeout(() => toast.remove(), 300);
-    }, 2000);
+    document.querySelector('.tomato-chat').appendChild(toast);
+    setTimeout(() => toast.remove(), 2300);
   }
 
   // Check if marked is loaded, otherwise use fallback
@@ -1696,18 +596,6 @@
       breaks: true,
       gfm: true
     });
-  }
-
-  /**
-   * Simple markdown parser fallback (if marked.js fails to load)
-   */
-  function simpleMarkdown(text) {
-    if (!text) return '';
-    return text
-      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-      .replace(/\*(.+?)\*/g, '<em>$1</em>')
-      .replace(/`(.+?)`/g, '<code>$1</code>')
-      .replace(/\n/g, '<br>');
   }
 
   /**
@@ -1723,15 +611,14 @@
    */
   function createCopyButton(text) {
     const btn = document.createElement('button');
+    btn.type = 'button';
     btn.className = 'copy-btn';
-    btn.textContent = 'Copy';
+    btn.textContent = 'Sao chép';
     btn.onclick = function() {
       navigator.clipboard.writeText(text).then(() => {
-        btn.textContent = '✓ Copied';
-        btn.classList.add('copied');
+        btn.textContent = 'Đã chép';
         setTimeout(() => {
-          btn.textContent = 'Copy';
-          btn.classList.remove('copied');
+          btn.textContent = 'Sao chép';
         }, 2000);
       });
     };
@@ -1749,16 +636,18 @@
     const el = document.createElement('div');
     el.className = 'message ' + who;
 
-    const avatar = document.createElement('img');
+    const avatar = document.createElement(who === 'user' ? 'img' : 'span');
     avatar.className = 'avatar';
     const content = document.createElement('div');
     content.className = 'content';
 
     if(who === 'user') {
       avatar.src = USER_AVATAR;
+      avatar.alt = '';
       content.textContent = msg;
     } else {
-      avatar.src = BOT_AVATAR;
+      avatar.classList.add('avatar--tomato');
+      avatar.setAttribute('aria-hidden', 'true');
       if(isTyping) {
         // Typing indicator
         content.className = 'typing-indicator';
@@ -1767,18 +656,8 @@
           content.appendChild(dot);
         }
       } else {
-        // Render markdown for bot messages (with fallback)
-        try {
-          if (hasMarked && typeof marked !== 'undefined' && marked.parse) {
-            content.innerHTML = marked.parse(msg);
-          } else {
-            content.innerHTML = simpleMarkdown(msg);
-          }
-        } catch (e) {
-          console.error('Markdown rendering failed:', e);
-          content.innerHTML = simpleMarkdown(msg);
-        }
-        
+        renderMarkdown(content, msg);
+
         // Add copy button
         const copyBtn = createCopyButton(msg);
         content.appendChild(copyBtn);
@@ -1806,49 +685,42 @@
   function smoothScrollToBottom() {
     chatWindow.scrollTo({
       top: chatWindow.scrollHeight,
-      behavior: 'smooth'
+      behavior: reduceMotion.matches ? 'auto' : 'smooth'
     });
   }
 
   /**
    * Send message and handle response
    */
-  async function send(){
+  async function send() {
     const q = input.value.trim();
-    if(!q) return;
+    if (!q || input.disabled) return;
+
+    stopRecording();
+    stopCurrentSpeech();
     
     // Disable input while processing
     input.disabled = true;
     btn.disabled = true;
     
-    append(q,'user');
+    append(q, 'user');
     input.value = '';
-    setExpertState('thinking', 'Đang suy luận câu trả lời');
-    
-    // Handle greetings locally
-    if (isGreeting(q)) {
-      const greetingReplies = [
-        'Chào bạn! 👋 Tôi có thể giúp bạn:\n\n- **Triệu chứng** bệnh cà chua\n- **Nguyên nhân** và cách phòng tránh\n- **Chăm sóc** và thu hoạch\n\nHãy hỏi tôi nhé!'
-      ];
-      const reply = greetingReplies[Math.floor(Math.random() * greetingReplies.length)];
-      setTimeout(() => {
+    let thinking;
+    try {
+      if (isGreeting(q)) {
+        setExpertState('greeting');
+        await sleep(500);
+        const reply = 'Chào bạn! 👋 Tôi có thể giúp bạn:\n\n- **Triệu chứng** bệnh cà chua\n- **Nguyên nhân** và cách phòng tránh\n- **Chăm sóc** và thu hoạch\n\nHãy hỏi tôi nhé!';
         append(reply, 'bot');
         updateDynamicSuggestions(['Triệu chứng bệnh cháy sớm?', 'Cách chăm sóc cà chua', 'Khi nào thu hoạch?']);
-        setExpertState('speaking', 'Đang phản hồi lời chào');
         speakText(reply);
-        input.disabled = false;
-        btn.disabled = false;
-        input.focus();
-      }, 500);
-      return;
-    }
+        return;
+      }
 
-    // Show typing indicator
-    const thinking = append('', 'bot', true);
-
-    try {
+      setExpertState('thinking');
+      thinking = append('', 'bot', true);
       const startTime = Date.now();
-      const response = await fetch('{{ url_for('api_chat') }}', {
+      const response = await fetch({{ url_for('api_chat')|tojson }}, {
         method: 'POST',
         headers: {'Content-Type':'application/json'},
         body: JSON.stringify({q})
@@ -1862,14 +734,14 @@
       await sleep(minDelay);
 
       // Remove typing indicator
-      if (thinking) thinking.remove();
+      thinking.remove();
+      setExpertState('idle');
 
-      if (!data || data.error) {
-        const errorMsg = data.error === 'rate_limit' 
+      if (!response.ok || !data || data.error) {
+        const errorMsg = data?.error === 'rate_limit'
           ? '⚠️ Bạn đang hỏi quá nhanh. Vui lòng đợi một chút rồi thử lại.' 
           : '⚠️ Lỗi kết nối. Vui lòng thử lại.';
         append(errorMsg, 'bot');
-        setExpertState('idle', 'Đang chờ câu hỏi');
       } else {
         const answer = data.answer || 'Xin lỗi, tôi không có câu trả lời. Bạn có thể tham khảo thêm trên các nền tảng uy tín.';
         append(answer, 'bot');
@@ -1881,13 +753,13 @@
         updateDynamicSuggestions(generateSuggestions(q, answer));
       }
     } catch (error) {
-      if (thinking) thinking.remove();
+      thinking?.remove();
       append('⚠️ Không thể kết nối với server. Vui lòng thử lại sau.', 'bot');
-      setExpertState('idle', 'Đang chờ câu hỏi');
+      setExpertState('idle');
     } finally {
       input.disabled = false;
       btn.disabled = false;
-      input.focus();
+      if (document.activeElement === document.body) input.focus();
     }
   }
 
@@ -1985,28 +857,17 @@
    */
   function updateDynamicSuggestions(suggestions) {
     const container = document.getElementById('suggestion-bubbles');
-    if (!container) return;
-    
-    // Animate out old suggestions
-    container.style.opacity = '0.5';
-    
-    setTimeout(() => {
-      container.innerHTML = '';
-      
-      // Limit to 5 suggestions
-      const limitedSuggestions = suggestions.slice(0, 5);
-      
-      limitedSuggestions.forEach(s => {
-        const bubble = document.createElement('div');
-        bubble.className = 'suggestion-bubble';
-        bubble.textContent = s;
-        bubble.onclick = () => askSuggestion(s);
-        container.appendChild(bubble);
-      });
-      
-      // Animate in new suggestions
-      container.style.opacity = '1';
-    }, 200);
+    const focused = container.contains(document.activeElement);
+    const buttons = suggestions.slice(0, 5).map(question => {
+      const bubble = document.createElement('button');
+      bubble.type = 'button';
+      bubble.className = 'suggestion-bubble';
+      bubble.textContent = question;
+      bubble.dataset.question = question;
+      return bubble;
+    });
+    container.replaceChildren(...buttons);
+    if (focused) buttons[0]?.focus();
   }
 
   /**
@@ -2034,59 +895,26 @@
     return new Promise(resolve => setTimeout(resolve, ms)); 
   }
 
-  /**
-   * Ask a suggestion question
-   */
-  function askSuggestion(question) {
-    const input = document.getElementById('chat-input');
-    input.value = question;
+  document.querySelector('.tomato-chat').addEventListener('click', event => {
+    const suggestion = event.target.closest('button[data-question]');
+    if (!suggestion || input.disabled) return;
+    input.value = suggestion.dataset.question;
     send();
-  }
+  });
 
-  btn.addEventListener('click', send);
-  input.addEventListener('keydown', (e)=>{ if(e.key==='Enter') send(); });
+  document.getElementById('chat-input-area').addEventListener('submit', event => {
+    event.preventDefault();
+    send();
+  });
 
   // Initialize chat with welcome message
   window.addEventListener('DOMContentLoaded', function() {
-    console.log('Chat initialized');
-    initExpertInteractions();
-    initExpert3D();
-    setExpertState('greeting', 'Sẵn sàng tư vấn cho bạn');
-    setTimeout(() => {
-      append('Chào bạn! Tôi có thể giúp bạn trả lời các thông tin về cà chua. 🍅', 'bot');
-      speakText('Chào bạn! Tôi có thể giúp bạn trả lời các thông tin về cà chua.');
-    }, 100);
-    setTimeout(() => {
-      if (!currentUtterance) {
-        setExpertState('idle', 'Đang chờ câu hỏi');
-      }
-    }, 1800);
+    initCustomExpert();
+    setExpertState('greeting');
+    const welcome = 'Chào bạn! Bạn muốn tìm hiểu về dấu hiệu bệnh trên lá hay cách chăm sóc cây cà chua?';
+    append(welcome, 'bot');
+    speakText(welcome);
   });
 
-  // Add CSS animation for toast
-  const style = document.createElement('style');
-  style.textContent = `
-    @keyframes slideIn {
-      from {
-        transform: translateX(100%);
-        opacity: 0;
-      }
-      to {
-        transform: translateX(0);
-        opacity: 1;
-      }
-    }
-    @keyframes slideOut {
-      from {
-        transform: translateX(0);
-        opacity: 1;
-      }
-      to {
-        transform: translateX(100%);
-        opacity: 0;
-      }
-    }
-  `;
-  document.head.appendChild(style);
 </script>
 {% endblock %}

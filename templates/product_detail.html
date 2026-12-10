@@ -53,6 +53,18 @@
   [data-theme="dark"] .product-image-main {
     background: var(--bg-tertiary);
   }
+
+  .product-image-main.product-image-illustration {
+    display: block;
+    height: auto;
+    aspect-ratio: 3 / 2;
+  }
+
+  .product-image-section .product-image-caption {
+    margin: .6rem 0 0;
+    font-size: .85rem;
+    text-align: center;
+  }
   
   .product-info-section {
     background: white;
@@ -672,10 +684,12 @@
   
   <div class="product-detail">
     <div class="product-image-section">
+      {% set is_illustration = product.image.startswith('images/products/illustration-') %}
       <img src="{{ url_for('static', filename=product.image) }}" 
            alt="{{ product.name }}" 
-           class="product-image-main"
-           onerror="this.src='{{ url_for('static', filename='images/tomato.jpg') }}'">
+           class="product-image-main{% if is_illustration %} product-image-illustration{% endif %}"
+           onerror="this.onerror=null;this.src='{{ url_for('static', filename='images/tomato.jpg') }}'">
+      {% if is_illustration %}<p class="product-image-caption">Ảnh minh họa</p>{% endif %}
     </div>
     
     <div class="product-info-section">
@@ -959,12 +973,13 @@ async function loadReviews() {
         if (review.images && review.images.length > 0) {
           imagesHtml = `
             <div class="review-images" style="display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap;">
-              ${review.images.map(img => `
-                <img src="/static/${img}" 
-                     alt="Review image" 
-                     style="width: 100px; height: 100px; object-fit: cover; border-radius: 8px; cursor: pointer; border: 2px solid #ddd;"
-                     onclick="window.open('/static/${img}', '_blank')">
-              `).join('')}
+              ${review.images
+                .map(img => localLink('/static/' + img))
+                .filter(Boolean)
+                .map(url => `<a href="${escapeHtml(url)}" target="_blank" rel="noopener">
+                  <img src="${escapeHtml(url)}" alt="Ảnh đánh giá"
+                       style="width:100px;height:100px;object-fit:cover;border-radius:8px;border:2px solid #ddd;">
+                </a>`).join('')}
             </div>
           `;
         }
@@ -972,11 +987,11 @@ async function loadReviews() {
         return `
           <div class="review-item">
             <div class="review-header">
-              <span class="review-author">👤 ${review.user_name}</span>
+              <span class="review-author">👤 ${escapeHtml(review.user_name)}</span>
               <span class="review-date">${date}</span>
             </div>
             <div class="review-stars">${stars}</div>
-            <p class="review-comment">${review.comment}</p>
+            <p class="review-comment">${escapeHtml(review.comment)}</p>
             ${imagesHtml}
           </div>
         `;
@@ -1012,8 +1027,8 @@ async function loadProductQuestions() {
     }
     list.innerHTML = data.questions.map(item => `
       <div style="padding:12px 0; border-top:1px solid #eee;">
-        <strong>💬 ${item.user_name}</strong>: ${item.question}
-        ${item.answer ? `<div style="margin:8px 0 0 20px; color:#456;">↳ <strong>Shop:</strong> ${item.answer}</div>` : '<div style="margin:8px 0 0 20px; color:#999;">Shop chưa trả lời</div>'}
+        <strong>💬 ${escapeHtml(item.user_name)}</strong>: ${escapeHtml(item.question)}
+        ${item.answer ? `<div style="margin:8px 0 0 20px; color:#456;">↳ <strong>Shop:</strong> ${escapeHtml(item.answer)}</div>` : '<div style="margin:8px 0 0 20px; color:#999;">Shop chưa trả lời</div>'}
       </div>
     `).join('');
   } catch (error) {

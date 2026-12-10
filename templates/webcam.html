@@ -225,6 +225,7 @@
 
   <div class="prediction-display" id="prediction-display" style="display: none;">
     <h3>Latest Prediction</h3>
+    <p id="webcam-label-warning" hidden>Mô hình đang dùng nhãn tạm. Tên bệnh cần được xác minh.</p>
     <div class="prediction-result">
       <div class="result-card" id="class-card">
         <div class="result-label">Detected Class</div>
@@ -403,6 +404,7 @@
 
   function displayPrediction(pred, quality) {
     predictionDisplay.style.display = 'block';
+    document.getElementById('webcam-label-warning').hidden = Boolean(pred.labels_verified);
     
     const predClass = pred.class;
     const confidence = (pred.confidence * 100).toFixed(1);

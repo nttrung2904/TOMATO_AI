@@ -338,6 +338,16 @@
     <h1 class="order-title">📦 Đơn hàng #{{ order.id }}</h1>
     <a href="{{ url_for('admin_orders') }}" class="back-btn">← Danh sách đơn hàng</a>
   </div>
+  {% if order.payment_review_required %}
+    <section class="order-card" role="status">
+      <h2 class="card-title">Thanh toán cần đối soát</h2>
+      {% for review in payment_reviews %}
+        <p>{{ review.gateway|upper }} · {{ review.transaction_id }} · {{ review.amount|format_number }}đ</p>
+      {% else %}
+        <p>Đơn đã hết hạn giữ hàng và đang chờ xác nhận từ cổng thanh toán.</p>
+      {% endfor %}
+    </section>
+  {% endif %}
   
   <div class="order-grid">
     <!-- Left Column: Order Details -->
@@ -369,7 +379,7 @@
       <div class="order-card" style="margin-top: 2rem;">
         <h2 class="card-title">🛒 Sản phẩm</h2>
         <div class="item-list">
-          {% for item in order.items %}
+          {% for item in order.get('items', []) %}
           <div class="item-row">
             <img src="{{ url_for('static', filename=item.image or 'images/tomato.jpg') }}" 
                  alt="{{ item.name }}" 

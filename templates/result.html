@@ -4,6 +4,9 @@
 
 {% block content %}
   <h1 style="margin-top:18px">Kết quả dự đoán</h1>
+  {% if labels_verified is defined and not labels_verified %}
+    <p role="status">Mô hình đang dùng nhãn tạm. Tên bệnh cần được xác minh bằng file nhãn huấn luyện.</p>
+  {% endif %}
   <style>
     /* Layout tweaks for result page */
     .result-layout{ display:flex; flex-direction:column; gap:24px; align-items:stretch; margin-top:12px; }

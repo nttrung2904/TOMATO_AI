@@ -987,10 +987,10 @@ function renderRecentActivities() {
     return `
       <tr>
         <td>${new Date(act.timestamp).toLocaleString('vi-VN')}</td>
-        <td><span class="disease-badge ${diseaseClass}">${act.disease}</span></td>
+        <td><span class="disease-badge ${diseaseClass}">${escapeHtml(act.disease)}</span></td>
         <td>${(act.confidence * 100).toFixed(1)}%</td>
         <td style="color: ${severityColors[act.severity] || '#6b7280'}; font-weight: 600;">
-          ${act.severity}
+          ${escapeHtml(act.severity)}
         </td>
         <td>
           <a href="/history" class="btn btn-sm btn-secondary">Xem chi tiết</a>
@@ -1043,27 +1043,31 @@ function renderCareCalendar(tasks) {
       <div class="care-task ${overdueClass}">
         <div class="care-task-info">
           <div class="care-task-title">
-            ${typeIcons[task.task_type] || '📝'} ${task.title}
+            ${typeIcons[task.task_type] || '📝'} ${escapeHtml(task.title)}
           </div>
-          <div class="care-task-desc">${task.description || ''}</div>
+          <div class="care-task-desc">${escapeHtml(task.description || '')}</div>
         </div>
         <div class="care-task-due ${overdueClass ? 'overdue' : ''}">
           ${dueText}
         </div>
-        <button class="btn btn-sm btn-primary" onclick="completeCareTask('${task.id}')" style="margin-left:8px;">
+        <button class="btn btn-sm btn-primary" data-care-task="${escapeHtml(task.id)}" data-care-due="${escapeHtml(task.next_due)}" style="margin-left:8px;">
           ✅ Hoàn thành
         </button>
       </div>
     `;
   }).join('');
+  calendar.querySelectorAll('[data-care-task]').forEach(button => {
+    button.addEventListener('click', () => completeCareTask(button));
+  });
 }
 
-async function completeCareTask(scheduleId) {
+async function completeCareTask(button) {
+  button.disabled = true;
   try {
     const response = await fetch('/api/care/schedule', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({id: scheduleId, action: 'complete'})
+      body: JSON.stringify({id: button.dataset.careTask, next_due: button.dataset.careDue, action: 'complete'})
     });
     const data = await response.json();
     if (!data.ok) {
@@ -1077,6 +1081,8 @@ async function completeCareTask(scheduleId) {
   } catch (error) {
     console.error('Complete care task error:', error);
     alert('❌ Có lỗi xảy ra');
+  } finally {
+    button.disabled = false;
   }
 }
 
@@ -1086,7 +1092,7 @@ function addCareTask() {
   // Set default date to tomorrow
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
-  document.getElementById('taskDueDate').value = tomorrow.toISOString().slice(0, 16);
+  document.getElementById('taskDueDate').value = new Date(tomorrow.getTime() - tomorrow.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
 
 // Close care modal

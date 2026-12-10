@@ -7,10 +7,8 @@ import hashlib
 import hmac
 import urllib.parse
 import requests
-import json
-import time
-from datetime import datetime
-from typing import Dict, Tuple, Optional
+from datetime import datetime, timedelta, timezone
+from typing import Dict, Optional, Tuple
 import logging
 
 logger = logging.getLogger(__name__)
@@ -40,7 +38,8 @@ class VNPayPayment:
                           order_desc: str,
                           order_type: str = 'other',
                           locale: str = 'vn',
-                          ip_addr: str = '127.0.0.1') -> str:
+                          ip_addr: str = '127.0.0.1',
+                          expires_at: Optional[datetime] = None) -> str:
         """
         Create VNPay payment URL
         
@@ -59,6 +58,10 @@ class VNPayPayment:
             # VNPay requires amount in smallest unit (xu)
             vnp_amount = int(amount * 100)
             
+            vnpay_timezone = timezone(timedelta(hours=7))
+            now = datetime.now(vnpay_timezone)
+            deadline = expires_at.astimezone(vnpay_timezone) if expires_at else now + timedelta(minutes=15)
+
             # Create request data
             vnp_params = {
                 'vnp_Version': '2.1.0',
@@ -72,7 +75,8 @@ class VNPayPayment:
                 'vnp_Locale': locale,
                 'vnp_ReturnUrl': self.return_url,
                 'vnp_IpAddr': ip_addr,
-                'vnp_CreateDate': datetime.now().strftime('%Y%m%d%H%M%S')
+                'vnp_CreateDate': now.strftime('%Y%m%d%H%M%S'),
+                'vnp_ExpireDate': deadline.strftime('%Y%m%d%H%M%S')
             }
             
             # Sort parameters
@@ -103,11 +107,15 @@ class VNPayPayment:
             params: Callback parameters from VNPay
             
         Returns:
-            (is_valid, message, payment_data)
+            (is_valid, message, payment_data) where is_valid covers the signed notification
         """
         try:
             # Extract secure hash
-            vnp_secure_hash = params.pop('vnp_SecureHash', '')
+            vnp_secure_hash = params.get('vnp_SecureHash', '')
+            params = {
+                key: value for key, value in params.items()
+                if key.startswith('vnp_') and key not in {'vnp_SecureHash', 'vnp_SecureHashType'}
+            }
             
             # Sort and create query string
             sorted_params = sorted(params.items())
@@ -117,31 +125,30 @@ class VNPayPayment:
             # Verify signature
             expected_hash = self._create_signature(query_string)
             
-            if vnp_secure_hash != expected_hash:
+            if not hmac.compare_digest(vnp_secure_hash, expected_hash):
                 logger.warning(f"Invalid VNPay signature for order {params.get('vnp_TxnRef')}")
                 return False, "Invalid signature", {}
             
-            # Check response code
-            response_code = params.get('vnp_ResponseCode', '')
-            transaction_status = params.get('vnp_TransactionStatus', '')
-            
-            if response_code == '00' and transaction_status == '00':
-                payment_data = {
-                    'order_id': params.get('vnp_TxnRef'),
-                    'amount': int(params.get('vnp_Amount', 0)) / 100,  # Convert back to VND
-                    'bank_code': params.get('vnp_BankCode'),
-                    'bank_tran_no': params.get('vnp_BankTranNo'),
-                    'card_type': params.get('vnp_CardType'),
-                    'pay_date': params.get('vnp_PayDate'),
-                    'transaction_no': params.get('vnp_TransactionNo'),
-                    'status': 'success'
-                }
-                logger.info(f"VNPay payment successful for order {payment_data['order_id']}")
-                return True, "Payment successful", payment_data
-            else:
-                logger.warning(f"VNPay payment failed: code={response_code}, status={transaction_status}")
-                return False, f"Payment failed: {response_code}", {}
-                
+            if params.get('vnp_TmnCode') != self.tmn_code:
+                return False, 'Invalid merchant code', {}
+
+            amount, remainder = divmod(int(params['vnp_Amount']), 100)
+            if remainder or amount <= 0:
+                return False, 'Invalid payment amount', {}
+            paid = params.get('vnp_ResponseCode') == '00' and params.get('vnp_TransactionStatus') == '00'
+            payment_data = {
+                'order_id': params.get('vnp_TxnRef'),
+                'amount': amount,
+                'bank_code': params.get('vnp_BankCode'),
+                'bank_tran_no': params.get('vnp_BankTranNo'),
+                'card_type': params.get('vnp_CardType'),
+                'pay_date': params.get('vnp_PayDate'),
+                'response_code': params.get('vnp_ResponseCode'),
+                'transaction_id': params.get('vnp_TransactionNo'),
+                'status': 'success' if paid else 'failed',
+            }
+            return True, 'Payment successful' if paid else 'Payment failed', payment_data
+
         except Exception as e:
             logger.error(f"Error verifying VNPay payment: {e}")
             return False, str(e), {}
@@ -198,7 +205,7 @@ class MoMoPayment:
             (success, payment_url_or_error, response_data)
         """
         try:
-            request_id = f"{order_id}_{int(time.time())}"
+            request_id = f"{order_id}_pay"
             
             # Create request data
             raw_data = (f"accessKey={self.access_key}"
@@ -262,7 +269,7 @@ class MoMoPayment:
             params: Callback parameters from MoMo
             
         Returns:
-            (is_valid, message, payment_data)
+            (is_valid, message, payment_data) where is_valid covers the signed notification
         """
         try:
             # Extract signature
@@ -286,29 +293,27 @@ class MoMoPayment:
             # Verify signature
             expected_signature = self._create_signature(raw_data)
             
-            if received_signature != expected_signature:
+            if not isinstance(received_signature, str) or not hmac.compare_digest(received_signature, expected_signature):
                 logger.warning(f"Invalid MoMo signature for order {params.get('orderId')}")
                 return False, "Invalid signature", {}
             
-            # Check result code
-            result_code = params.get('resultCode', -1)
-            
-            if result_code == 0:
-                payment_data = {
-                    'order_id': params.get('orderId'),
-                    'amount': int(params.get('amount', 0)),
-                    'transaction_id': params.get('transId'),
-                    'pay_type': params.get('payType'),
-                    'response_time': params.get('responseTime'),
-                    'status': 'success'
-                }
-                logger.info(f"MoMo payment successful for order {payment_data['order_id']}")
-                return True, "Payment successful", payment_data
-            else:
-                message = params.get('message', 'Payment failed')
-                logger.warning(f"MoMo payment failed: code={result_code}, message={message}")
-                return False, message, {}
-                
+            if params.get('partnerCode') != self.partner_code:
+                return False, 'Invalid merchant code', {}
+
+            amount = int(str(params['amount']))
+            if amount <= 0:
+                return False, 'Invalid payment amount', {}
+            paid = str(params.get('resultCode')) == '0'
+            payment_data = {
+                'order_id': params.get('orderId'),
+                'amount': amount,
+                'transaction_id': params.get('transId'),
+                'pay_type': params.get('payType'),
+                'response_time': params.get('responseTime'),
+                'status': 'success' if paid else 'failed',
+            }
+            return True, 'Payment successful' if paid else 'Payment failed', payment_data
+
         except Exception as e:
             logger.error(f"Error verifying MoMo payment: {e}")
             return False, str(e), {}

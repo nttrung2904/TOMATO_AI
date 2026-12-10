@@ -123,6 +123,8 @@ MOMO_RETURN_URL=https://abc123.ngrok.io/payment/momo/callback
 MOMO_NOTIFY_URL=https://abc123.ngrok.io/payment/momo/ipn
 ```
 
+Đăng ký `https://abc123.ngrok.io/payment/vnpay/ipn` làm IPN URL trong cấu hình kết nối của VNPay. `VNPAY_RETURN_URL` dẫn trình duyệt về trang kết quả. Đơn hàng và số dư ví được cập nhật sau khi máy chủ ứng dụng nhận IPN hợp lệ. [Tài liệu IPN của VNPay](https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html) · [Tài liệu IPN của MoMo](https://developers.momo.vn/v3/vi/docs/payment/api/result-handling/notification/)
+
 ## 📝 Quy trình thanh toán
 
 ### 1. User chọn sản phẩm và checkout
@@ -130,8 +132,8 @@ MOMO_NOTIFY_URL=https://abc123.ngrok.io/payment/momo/ipn
 - Điền thông tin giao hàng
 
 ### 2. Tạo đơn hàng
-- Server tạo order và lưu vào `data/orders.jsonl`
-- Trả về `order_id`
+- Server đặt giữ tồn kho và lưu đơn trong cùng một giao dịch SQLite.
+- API trả về mã đơn và tổng tiền tính từ giá sản phẩm, phí giao hàng và mã giảm giá hợp lệ.
 
 ### 3. Tạo giao dịch thanh toán (VNPay/MoMo)
 - Gọi API `/api/payment/create` với order_id và amount
@@ -142,11 +144,18 @@ MOMO_NOTIFY_URL=https://abc123.ngrok.io/payment/momo/ipn
 - User nhập thông tin thẻ/ví
 - Xác thực và thanh toán
 
-### 5. Callback
-- Payment gateway gọi callback về server
-- Server verify signature
-- Cập nhật order status: `pending` → `paid`
-- Hiển thị kết quả cho user
+### 5. Xác nhận giao dịch
+
+- IPN xác minh chữ ký, mã đối tác, mã giao dịch, phương thức và số tiền. Giao dịch hợp lệ được ghi nhận một lần.
+- Trang kết quả hiển thị trạng thái đã lưu. Nếu người dùng quay về trước IPN, trang báo đang xác nhận.
+
+### Dữ liệu và ví demo
+
+Ứng dụng nhập các tệp JSONL cũ vào `data/commerce.sqlite3` khi khởi tạo hoặc nâng phiên bản cơ sở dữ liệu. SQLite lưu sản phẩm, đơn hàng, ví, hoàn tiền, lịch chăm sóc, thông báo, mùa vụ và lịch sử năng suất. Các tệp JSONL nguồn vẫn dùng được để sao lưu và đối chiếu.
+
+Đơn online mới giữ hàng trong 15 phút. Sau thời hạn, ứng dụng trả tồn cho đơn chưa khởi tạo thanh toán hoặc đã có thông báo kết thúc phù hợp. Đơn đã khởi tạo mà còn thiếu kết quả được đánh dấu trên trang quản trị. Nếu thông báo thành công đến sau khi đơn đã hủy, ứng dụng lưu mã giao dịch để đối soát. VNPay nhận thời hạn trong tham số `vnp_ExpireDate`, còn các lần gửi lại yêu cầu tạo giao dịch MoMo dùng cùng `requestId`. [Tài liệu VNPay](https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html) · [Tài liệu MoMo](https://developers.momo.vn/v3/docs/payment/api/result-handling/idempotency/)
+
+Đặt `WALLET_DEMO_MODE=True` trong môi trường trình diễn có dữ liệu riêng để bật nạp tiền demo. Mặc định ví chỉ cộng tiền sau IPN hợp lệ.
 
 ## 🔒 Bảo mật
 
@@ -159,7 +168,7 @@ Code tự động verify signature từ payment gateway để đảm bảo dữ 
 ### Best Practices
 1. ✅ Luôn verify signature trong callback
 2. ✅ Không tin tưởng return URL (user có thể fake)
-3. ✅ Chỉ cập nhật order status trong IPN/callback từ server payment gateway
+3. ✅ Cập nhật trạng thái thanh toán qua IPN từ máy chủ cổng thanh toán
 4. ✅ Log tất cả transactions để audit
 5. ✅ Không expose Secret Key trong client-side code
 6. ✅ Sử dụng HTTPS trong production

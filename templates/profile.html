@@ -44,6 +44,43 @@
     font-size: 2em;
     border: 3px solid white;
   }
+
+  .user-avatar img {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+  }
+
+  .avatar-upload-form {
+    margin-top: 8px;
+    text-align: center;
+  }
+
+  .avatar-upload-form input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .avatar-upload-button {
+    display: inline-block;
+    padding: 5px 10px;
+    border: 1px solid rgba(255, 255, 255, 0.8);
+    border-radius: 999px;
+    color: white;
+    background: rgba(0, 0, 0, 0.16);
+    font-size: 0.8em;
+    cursor: pointer;
+  }
+
+  .avatar-upload-button:hover,
+  .avatar-upload-form input:focus-visible + .avatar-upload-button {
+    background: rgba(0, 0, 0, 0.3);
+  }
   
   .user-details h1 {
     margin: 0 0 5px 0;
@@ -2127,8 +2164,19 @@
   <div class="profile-header">
     <div class="header-top">
       <div class="user-info">
-        <div class="user-avatar">
-          {% if session.get('is_admin') %}👑{% else %}👤{% endif %}
+        <div>
+          <div class="user-avatar">
+            {% if user.get('avatar') %}
+            <img src="{{ url_for('static', filename=user.avatar) }}" alt="Avatar của {{ user.full_name }}">
+            {% elif session.get('is_admin') %}👑{% else %}👤{% endif %}
+          </div>
+          {% if not session.get('is_admin') %}
+          <form class="avatar-upload-form" method="post" action="{{ url_for('update_profile_avatar') }}" enctype="multipart/form-data">
+            <input id="avatar-file" type="file" name="avatar" accept="image/jpeg,image/png,image/webp" required
+                   aria-label="Chọn ảnh avatar" onchange="this.form.submit()">
+            <label class="avatar-upload-button" for="avatar-file">Đổi avatar</label>
+          </form>
+          {% endif %}
         </div>
         <div class="user-details">
           <h1>{{ user.full_name }}</h1>
@@ -2674,7 +2722,7 @@
             </div>
             
             <div class="order-items">
-              {% for item in order.items %}
+              {% for item in order.get('items', []) %}
               <div class="order-item">
                 <span>{{ item.name }} <strong>x{{ item.quantity }}</strong></span>
                 <span style="font-weight: 600;">{{ (item.price * item.quantity)|int|format_number }}đ</span>
@@ -3655,10 +3703,10 @@ async function loadWallet() {
       const transactions = data.transactions || [];
       const transactionsHtml = transactions.length > 0 
         ? transactions.map(tx => {
-            const typeClass = tx.type === 'topup' ? 'credit' : 'debit';
-            const typeIcon = tx.type === 'topup' ? '💚' : '💸';
-            const typeText = tx.type === 'topup' ? 'Nạp tiền' : 'Thanh toán';
-            const amountPrefix = tx.type === 'topup' ? '+' : '-';
+            const typeClass = tx.amount >= 0 ? 'credit' : 'debit';
+            const typeIcon = tx.amount >= 0 ? '💚' : '💸';
+            const typeText = tx.transaction_type === 'topup' ? 'Nạp tiền' : (tx.amount >= 0 ? 'Tiền vào' : 'Thanh toán');
+            const amountPrefix = tx.amount >= 0 ? '+' : '-';
             
             return `
               <div class="transaction-item ${typeClass}">
@@ -3683,7 +3731,7 @@ async function loadWallet() {
   }
 }
 
-function openTopupModal() {
+async function openTopupModal() {
   const amount = prompt('Nhập số tiền muốn nạp (VNĐ):\nTối thiểu: 10,000đ\nTối đa: 50,000,000đ');
   
   if (!amount) return;
@@ -3698,8 +3746,27 @@ function openTopupModal() {
   const method = confirm('Chọn phương thức thanh toán:\n\nOK = VNPay\nCancel = MoMo');
   const paymentMethod = method ? 'vnpay' : 'momo';
   
-  // Redirect to topup endpoint
-  window.location.href = `/api/wallet/topup?amount=${numAmount}&method=${paymentMethod}`;
+  try {
+    const response = await fetch({{ url_for('api_wallet_topup')|tojson }}, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ amount: numAmount, payment_method: paymentMethod }),
+    });
+    const result = await response.json();
+    if (!result.ok) {
+      alert(result.error || 'Không thể tạo giao dịch nạp tiền.');
+      return;
+    }
+    if (result.payment_url) {
+      window.location.href = result.payment_url;
+    } else {
+      alert(result.message);
+      await loadWallet();
+    }
+  } catch (error) {
+    console.error('Error creating top-up:', error);
+    alert('Không thể kết nối để nạp tiền.');
+  }
 }
 
 // ==================== REFERRAL FUNCTIONS ====================
